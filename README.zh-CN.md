@@ -4,34 +4,38 @@
 
 本项目研究自主电子商务智能体（autonomous e-commerce agent）在存在不确定性和成本时，应何时获取信息、选择哪一种工具，以及何时停止调查。
 
-**当前成果：** Little Signal Shop（小信号商店）是可独立运行的浏览器原型（browser prototype），包含仓库动画、研究工作台和只读经营回放（read-only business replay）。首轮实验所用的无界面 Python 环境（headless Python environment）已实现并通过测试。
+Little Signal Shop（小信号商店）提供可独立运行的浏览器原型（browser prototype），包含仓库动画、研究台和只读经营回放（read-only business replay）。配套的 Python 环境用于训练和评估工具选择策略（tool-selection policies）。
 
-**当前状态：** 第 1–6 阶段已完成。选定的深度 Q 网络（Deep Q-Network, DQN）在 64 个留出市场（held-out markets）上始终停止调查，平均期末净资产（mean final net worth）比不确定性阈值策略（uncertainty-threshold policy）低 47.23 美元。研究实验室可导入这批结果并查看原始记录。[留出评估报告（held-out evaluation report）](docs/held-out-v1-results.md)记录了置信区间（confidence interval）、敏感性分析（sensitivity analysis）和复现方法。
+**当前进度。** 第 0–6 阶段已完成，涵盖原型保留、策略训练与评估，以及将研究归档（research archive）接入研究台和经营回放。 [实施计划](docs/implementation-plan.md#phase-overview)
+
+**首轮评估。** 三种基线策略（baseline policies）和五个选定的深度 Q 网络（Deep Q-Network, DQN）检查点（checkpoints）在 64 个合成留出市场（synthetic held-out markets）上共完成了 512 个回合。DQN 策略在对应的 320 个回合中均未调用工具。其平均期末净资产（mean final net worth）比不确定性阈值策略（uncertainty-threshold policy）低 47.23 美元，差值的 95% 配对自助法置信区间（paired bootstrap confidence interval）为 −68.63 至 −26.36 美元。 [留出评估报告（held-out evaluation report）](docs/held-out-v1-results.md)
 
 ## 研究方向（Research direction）
 
-研究暂定题目为 *RL-Guided Adaptive Tool Selection for Long-Horizon Autonomous E-Commerce Agents*，属于 CPTS 580 的 Topic B: New Application。题目中的强化学习（reinforcement learning, RL）描述计划中的研究方法。
+研究暂定题目为 *RL-Guided Adaptive Tool Selection for Long-Horizon Autonomous E-Commerce Agents*，属于 CPTS 580 的 Topic B: New Application。首轮实验采用强化学习（reinforcement learning, RL）训练工具选择策略。
 
 首轮实验（initial experiment）在 Python 中运行，只模拟一种商品、固定售价和 90 天经营期。控制器（controller）在当日市场快报（same-day market report）、次日需求预测（next-day demand forecast）和停止调查之间选择。各方法共用固定补货规则（fixed replenishment rule）。评估使用匹配的市场条件、多个训练随机种子（training seeds）、留出市场（held-out markets）和配对置信区间（paired confidence intervals）。
 
-[项目总计划](FINAL_PROJECT_PLAN.md)给出决策时钟（decision clock）和结算算例（worked example）。[实施计划](docs/implementation-plan.md)列出各阶段及验收标准（acceptance criteria）。两份计划目前以英文维护。
+项目总计划记录了决策时钟（decision clock）和结算算例（worked example）。 [项目总计划](FINAL_PROJECT_PLAN.md)
 
 ## 运行原型（Run the prototype）
 
-保留仓库的目录结构，使用当前版本的 Edge、Chrome 或 Firefox 浏览器（browser）打开根目录中的 `index.html`。应用可直接从本地运行，无需执行构建（build）。
+下载或克隆（clone）这个公开仓库（public repository），保留目录结构，再用 Edge、Chrome 或 Firefox 打开根目录中的 `index.html`。仓库小剧场和内置演示可直接从本地运行，无需构建（build）。
 
 界面默认使用英文。顶部的 `中文` / `English` 按钮可切换语言，并保留当前页面、商店状态、实验设置、所选记录及播放状态。刷新后会重新开始一个英文会话（session）。
 
 Lucide 1.17.0 图标（icons）通过固定版本的 unpkg 地址加载。如果该资源不可用，图标可能缺失，经营逻辑和操作控件仍可运行。
 
-若要查看归档结果，在**研究实验室（Research Lab） → 导入研究记录（Import research records）**选择 [Python 导出的 JSON 文件](research/README.md#export-research-records-for-the-browser)。
+若已有归档文件，在**研究台（Research Lab） → 导入研究记录（Import research records）**选择 `artifacts/phase6-research-v1.json`，即可查看留出评估（held-out evaluation）结果。可通过结果表中的回放按钮打开单条经营记录。
+
+Git 忽略生成的实验产物、检查点（checkpoints）和浏览器导入文件。从新副本复现时，先运行基线比较（baseline comparison），再训练并评估深度 Q 网络（Deep Q-Network, DQN），最后导出供浏览器导入的文件。 [复现实验](research/README.md#run-the-baseline-comparison) · [导出浏览器导入文件](research/README.md#export-research-records-for-the-browser)
 
 ## 已实现功能（Implemented features）
 
 | 页面 | 当前功能 |
 | --- | --- |
-| 仓库（Warehouse） | 付费信息工具、每天最多两次调用、采购、库存、延迟到货、销售、结算，以及拣货、打包和发货动画 |
-| 研究实验室（Research Lab） | 导入本地研究结果，查看留出评估轨迹（held-out evaluation trajectories）和检查点验证曲线（checkpoint validation curves）。浏览器示范实验仍可独立运行 |
+| 仓库小剧场（Warehouse） | 付费信息工具、每天最多两次调用、采购、库存、延迟到货、销售、结算，以及拣货、打包和发货动画 |
+| 研究台（Research Lab） | 导入本地研究结果，查看留出评估轨迹（held-out evaluation trajectories）和检查点验证曲线（checkpoint validation curves）。也可单独运行内置演示 |
 | 经营回放（Business Replay） | 查看当前商店、示范实验或导入研究的决策、付费信息、结算与事后需求，播放原始记录，同时保留当前商店状态 |
 
 播放支持暂停、变速、跳过和减少动态效果（reduced motion）。实验暂停独立于仓库播放。手动商店从第 28 天开始，研究演示回合（episodes）覆盖第 1 至第 90 天。
@@ -40,12 +44,13 @@ Lucide 1.17.0 图标（icons）通过固定版本的 unpkg 地址加载。如果
 
 ## 实施阶段（Implementation phases）
 
-1. 明确环境、观察、动作、会计、奖励、随机性和记录的规则约定（contracts）。
-2. 建立无需界面的 Python 环境（headless Python environment），用确定性测试样例（deterministic fixtures）核对结果。
-3. 复现三种基线策略（baseline policies）的比较，并冻结评估方案（evaluation protocol）。
-4. 实现并训练深度 Q 网络（Deep Q-Network, DQN）工具选择控制器（controller）。
-5. 在留出市场（held-out markets）上评估，报告不确定性、失败情况与限制。
-6. 首轮报告完成后，将研究回合记录（episode records）导入现有研究实验室和经营回放页面。
+0. 保留原有浏览器原型（browser prototype），验证主要交互。
+1. 记录环境中决策、会计、奖励、随机性及回合记录（episode records）的规则。
+2. 完成无界面 Python 环境（headless Python environment），并通过确定性测试样例（deterministic fixtures）核对结果。
+3. 在 24 个验证市场（validation markets）上比较三种基线策略（baseline policies），随后冻结评估方案（evaluation protocol）。
+4. 使用两种配置训练深度 Q 网络（Deep Q-Network, DQN）工具选择控制器（controller），每种配置使用五个训练随机种子（training seeds）。
+5. 在 64 个留出市场（held-out markets）上完成评估，报告配对比较（paired comparison）、六种敏感性分析（sensitivity analysis）情景及局限。
+6. 实现研究归档导入、评估与验证图表，以及原始经营记录回放。
 
 详见[基线结果](docs/baseline-v1-results.md)、[训练与选型](docs/dqn-v1-training.md)和 [Python 运行与测试说明](research/README.md)。
 
@@ -69,9 +74,9 @@ CODEX_SETUP_INSTRUCTIONS.md                  原始本地与 GitHub 设置说明
 
 ## 验证与限制（Verification and limitations）
 
-初次设置时已检查默认英文、双语切换保留状态、三个页面、单日结算、默认比较的全部 9 个回合、暂停播放及回放隔离（replay isolation）。这些检查用于确认原型行为，不能验证其经济假设。[实施计划](docs/implementation-plan.md#phase-0--preserve-the-prototype)记录了后续回归检查（regression checks）可参考的数值，[测试说明](tests/README.md)列出未来验证职责。
+本地验证通过了 39 项 Python 测试、5 项 JavaScript 测试，以及 Chromium 浏览器中的集成测试（integration test）。浏览器测试覆盖归档导入、双语回放和当前商店状态保留。 [测试说明](tests/README.md)
 
-仓库为私有状态（private）。GitHub Pages 未启用；原始导出（export）中的 `.nojekyll` 文件予以保留，其本身不会启用托管（hosting）。
+实验结果适用于采用固定售价和补货规则（replenishment rule）的单商品仿真（single-product simulation）。 [适用范围与复现说明](docs/held-out-v1-results.md#limits-and-reproduction)
 
 ## 许可证（License）
 

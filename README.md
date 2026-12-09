@@ -4,9 +4,11 @@
 
 A research project studying when an autonomous e-commerce agent should acquire information, which tool it should use, and when it should stop investigating under uncertainty and cost.
 
-**Current deliverables:** Little Signal Shop, a standalone browser prototype with an animated warehouse, research workbench, and read-only business replay, and a tested headless Python environment for the first experiment.
+Little Signal Shop includes a standalone browser prototype with an animated warehouse, Research Lab, and read-only Business Replay, alongside a Python environment for training and evaluating tool-selection policies.
 
-**Status:** Phases 1–6 are complete. The selected Deep Q-Network (DQN) made zero tool calls and averaged $47.23 lower final net worth than `uncertainty_threshold` on 64 held-out markets. Research Lab can import those results and link to the original receipts. See the [held-out report](docs/held-out-v1-results.md) for the uncertainty interval, sensitivity runs, and reproduction commands.
+**Status.** Phases 0–6 are complete, from preserving the browser prototype through evaluating the trained policies and integrating the archived results into Research Lab and Business Replay. [Implementation plan](docs/implementation-plan.md#phase-overview)
+
+**First evaluation.** The evaluation covered 512 episodes across 64 synthetic held-out markets, using three baseline policies and five selected Deep Q-Network (DQN) checkpoints. The DQN policies made zero tool calls across their 320 episodes. Their mean final net worth was $47.23 lower than the uncertainty-threshold baseline, with a 95% paired bootstrap interval of −$68.63 to −$26.36 for DQN minus baseline. [Held-out evaluation report](docs/held-out-v1-results.md)
 
 ## Research direction
 
@@ -14,17 +16,19 @@ The working research title is *RL-Guided Adaptive Tool Selection for Long-Horizo
 
 The first experiment runs in Python with one product, a fixed selling price, and a 90-day horizon. The controller chooses between a same-day market report, a next-day demand forecast, and stopping. All compared methods use the same replenishment rule. The evaluation uses matched markets, multiple training seeds, held-out markets, and paired confidence intervals.
 
-The [project plan](FINAL_PROJECT_PLAN.md) gives the decision clock and a worked example. The [implementation plan](docs/implementation-plan.md) lists phases and acceptance criteria.
+The project plan documents the decision clock and a worked example. [Project plan](FINAL_PROJECT_PLAN.md)
 
 ## Run the prototype
 
-Open root `index.html` in a current Edge, Chrome, or Firefox browser with the repository directory structure intact. The browser app runs directly from disk without a build step.
+Download or clone this public repository and open `index.html` in Edge, Chrome, or Firefox. Keep the directory structure intact. The warehouse and built-in demonstration run directly from disk without a build step.
 
 The interface starts in English. The header's `中文` / `English` button switches languages without resetting the current screen, store, experiment settings, selected record, or playback. Reloading starts a fresh English session.
 
 Lucide 1.17.0 icons load from a pinned unpkg URL. If the resource is unavailable, icons may be absent; business logic and controls still run.
 
-To view archived research, select **Research Lab → Import research records** and choose the [JSON bundle exported from Python](research/README.md#export-research-records-for-the-browser).
+To view the held-out evaluation, open **Research Lab → Import research records** and select `artifacts/phase6-research-v1.json` if you already have the archive. Use the replay buttons in the results table to open individual records in Business Replay.
+
+Generated runs, checkpoints, and browser bundles are ignored by Git. In a fresh checkout, run the baseline comparison, train and evaluate the DQN, then export a bundle for import. [Reproduce the experiments](research/README.md#run-the-baseline-comparison) · [Export the browser bundle](research/README.md#export-research-records-for-the-browser)
 
 ## What works today
 
@@ -40,12 +44,13 @@ The live shop, demonstration, and imported records stay in browser memory and re
 
 ## Implementation phases
 
-1. Specify environment, observation, action, accounting, reward, randomness, and record contracts.
-2. Build the headless Python environment and check it against deterministic fixtures.
-3. Reproduce the three baseline comparisons and freeze the evaluation protocol.
-4. Implement and train the DQN tool-selection controller.
-5. Evaluate on held-out markets and report uncertainty, failures, and limitations.
-6. After the first report, import research episode records into the existing Research Lab and Business Replay.
+0. Preserved the original browser prototype and verified its core interactions.
+1. Documented the environment rules for decisions, accounting, rewards, randomness, and episode records.
+2. Built the headless Python environment and verified it against deterministic fixtures.
+3. Compared three baseline policies on 24 validation markets and froze the evaluation protocol.
+4. Trained the DQN tool-selection controller with two configurations and five training seeds per configuration.
+5. Evaluated on 64 held-out markets and reported the paired comparison, six sensitivity scenarios, and limitations.
+6. Added archive import, evaluation and validation charts, and Business Replay of recorded episodes.
 
 See the [baseline results](docs/baseline-v1-results.md), [training and selection](docs/dqn-v1-training.md), and [Python run and test guide](research/README.md).
 
@@ -54,7 +59,7 @@ See the [baseline results](docs/baseline-v1-results.md), [training and selection
 ```text
 index.html / styles.css / i18n.js / app.js   Active browser prototype
 FINAL_PROJECT_PLAN.md                       Agreed research direction
-docs/implementation-plan.md                  Proposed implementation phases
+docs/implementation-plan.md                  Implementation phases and acceptance criteria
 contracts/                                  Research environment and episode record specifications
 src/                                        Research import validation and presentation
 research/configs/                           Frozen environment settings and seed splits
@@ -69,9 +74,9 @@ The environment and fixed baselines use the Python standard library. DQN trainin
 
 ## Verification and limitations
 
-The initial setup was checked for English default, bilingual state preservation, all three screens, one-day settlement, 9/9 default comparison episodes, paused playback, and replay isolation. Those checks characterize the current prototype; they do not validate its economic assumptions. Regression anchors and future test responsibilities are documented in the [implementation plan](docs/implementation-plan.md#phase-0--preserve-the-prototype) and [tests README](tests/README.md).
+Local verification passed 39 Python tests, five JavaScript tests, and the Chromium integration test for archive import, bilingual replay, and preservation of live store state. [Test instructions](tests/README.md)
 
-The repository is private. GitHub Pages is not enabled. `.nojekyll` is retained from the original export and does not enable hosting by itself.
+The experimental results apply to the single-product simulation with a fixed selling price and replenishment rule. [Scope and reproduction](docs/held-out-v1-results.md#limits-and-reproduction)
 
 ## License
 
