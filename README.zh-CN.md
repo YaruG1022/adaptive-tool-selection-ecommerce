@@ -22,6 +22,18 @@ Little Signal Shop（小信号商店）提供可独立运行的浏览器原型�
 
 下载或克隆（clone）这个公开仓库（public repository），保留目录结构，再用 Edge、Chrome 或 Firefox 打开根目录中的 `index.html`。仓库小剧场和内置演示可直接从本地运行，无需构建（build）。
 
+要从网页训练模型或运行实时推理（live inference），在仓库根目录用 PowerShell 安装 Python 依赖（dependencies）并启动本地服务。
+
+```powershell
+python -m pip install -r research/requirements-dqn.txt
+$env:PYTHONPATH = (Resolve-Path 'research/src').Path
+python -B -m little_signal_shop.web
+```
+
+打开[本地网页](http://127.0.0.1:8000)。仓库小剧场可以发起从零训练、打开已完成的评估，或输入市场随机种子（market seed）让训练好的模型现场经营 90 天。切换**动画视图（Animation）**与**数据视图（Data）**可查看同一条记录和同一天。数据视图（data view）提供累计工具费、缺货件数、最新或期末净资产以及逐日表格。研究台提供详细的训练曲线、回放、历史和下载。网页发起的运行会保存到 `artifacts/web-runs/`。实时推理可使用已完成的训练结果或本地第 4 阶段归档。 [网页服务与研究环境](research/README.md#run-the-web-research-app)
+
+在动画视图中，点击一次**观看智能体决策（Watch agent decisions）**，就会从第 1 天连续播到第 90 天。要检查特定日期，可用播放器中的日期选择框。
+
 界面默认使用英文。顶部的 `中文` / `English` 按钮可切换语言，并保留当前页面、商店状态、实验设置、所选记录及播放状态。刷新后会重新开始一个英文会话（session）。
 
 Lucide 1.17.0 图标（icons）通过固定版本的 unpkg 地址加载。如果该资源不可用，图标可能缺失，经营逻辑和操作控件仍可运行。
@@ -34,13 +46,13 @@ Git 忽略生成的实验产物、检查点（checkpoints）和浏览器导入�
 
 | 页面 | 当前功能 |
 | --- | --- |
-| 仓库小剧场（Warehouse） | 付费信息工具、每天最多两次调用、采购、库存、延迟到货、销售、结算，以及拣货、打包和发货动画 |
-| 研究台（Research Lab） | 导入本地研究结果，查看留出评估轨迹（held-out evaluation trajectories）和检查点验证曲线（checkpoint validation curves）。也可单独运行内置演示 |
-| 经营回放（Business Replay） | 查看当前商店、示范实验或导入研究的决策、付费信息、结算与事后需求，播放原始记录，同时保留当前商店状态 |
+| 仓库小剧场（Warehouse） | 手动经营、发起训练，用仓库动画或逐日数据表查看已保存的评估和实时推理记录 |
+| 研究台（Research Lab） | 通过本地服务训练并评估新模型、查看进度、回放训练及下载结果，也可导入归档或运行内置对比 |
+| 经营回放（Business Replay） | 播放手动经营、浏览器演示、正式评估或实时推理的决策和账目，查看工具调用、销量、结算与事后需求 |
 
 播放支持暂停、变速、跳过和减少动态效果（reduced motion）。实验暂停独立于仓库播放。手动商店从第 28 天开始，研究演示回合（episodes）覆盖第 1 至第 90 天。
 
-当前商店、示范实验和导入的归档记录都保存在浏览器内存（browser memory）中，刷新即重置。浏览器使用归档数据展示研究结果和回放。退货、促销与更完整的会计模型（accounting model）仍属后续工作。浏览器示范采用独立的期末库存折价（ending inventory discount）设定。
+手动经营、浏览器演示和手动导入的归档保存在浏览器内存（browser memory）中，刷新即重置。本地服务执行的训练和实时推理会保存到磁盘。退货、促销与更完整的会计模型（accounting model）仍属后续工作。浏览器示范采用独立的期末库存折价（ending inventory discount）设定。
 
 ## 实施阶段（Implementation phases）
 
@@ -74,7 +86,7 @@ CODEX_SETUP_INSTRUCTIONS.md                  原始本地与 GitHub 设置说明
 
 ## 验证与限制（Verification and limitations）
 
-本地验证通过了 39 项 Python 测试、5 项 JavaScript 测试，以及 Chromium 浏览器中的集成测试（integration test）。浏览器测试覆盖归档导入、双语回放和当前商店状态保留。 [测试说明](tests/README.md)
+本地验证通过了 39 项 Python 测试、5 项 JavaScript 测试和 Chromium 集成测试（integration tests）。浏览器验证覆盖归档导入、双语回放、手动商店状态保留，以及网页发起训练、下载评估、仓库播放和保存 90 天实时运行。 [测试说明](tests/README.md)
 
 实验结果适用于采用固定售价和补货规则（replenishment rule）的单商品仿真（single-product simulation）。 [适用范围与复现说明](docs/held-out-v1-results.md#limits-and-reproduction)
 

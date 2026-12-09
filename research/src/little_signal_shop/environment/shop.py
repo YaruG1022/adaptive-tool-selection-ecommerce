@@ -124,6 +124,12 @@ class ShopEnvironment:
             })
         return StepResult(after, reward_cents, terminated=after is None)
 
+    def latest_transition(self) -> dict:
+        """Return the most recently recorded step for incremental playback."""
+        if not self._transitions:
+            raise RuntimeError("no recorded step is available")
+        return deepcopy(self._transitions[-1])
+
     def episode_record(
         self, code_revision: str, controller_id: str, model_id: str | None = None
     ) -> dict:

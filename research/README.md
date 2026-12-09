@@ -2,6 +2,19 @@
 
 The first research environment simulates one product over 90 days using two paid tools and a fixed replenishment policy. It runs on Python 3.10 or newer with the standard library. See [environment v1](../contracts/environment-v1.md) for the exact clock, market generator, ledger, and record format.
 
+## Run the web research app
+
+Use a Python environment with the PyTorch dependency installed. From the repository root, run:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path 'research/src').Path
+python -B -m little_signal_shop.web
+```
+
+On a POSIX shell, run `PYTHONPATH=research/src python3 -B -m little_signal_shop.web`. Open [the local app](http://127.0.0.1:8000) and use Research Lab to start training. The server runs the existing baseline, training, held-out evaluation, and browser export workflow. The progress panel plays recorded training metrics and marks checkpoint validation results. Download the completed research bundle or open it for Warehouse playback.
+
+For a live run, enter a market seed in Warehouse and use a saved trained model. Each simulated day is saved as it completes, and completed runs can be reopened from Warehouse. Live runs are separate from the matched held-out evaluation. The server defaults to `artifacts/web-runs/` for new outputs and can use the local `artifacts/phase4-dqn/` archive for inference. Use `--help` to see how to override the address, port, worker count, and archive paths.
+
 ## Run the checks
 
 From the repository root in PowerShell, expose the source directory and run the tests with a Python 3.10+ interpreter.

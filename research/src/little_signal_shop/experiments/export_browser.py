@@ -1,6 +1,7 @@
 """Export saved research episodes and their verified summaries for local browser replay."""
 
 import argparse
+from collections.abc import Iterable, Iterator
 import csv
 from dataclasses import fields
 import json
@@ -157,19 +158,28 @@ def _with_legal_tools(observation: dict, config: EnvironmentConfig) -> dict:
 
 
 def _episode_days(record: dict, market: MarketInputs, config: EnvironmentConfig) -> list[dict]:
-    opening_cash = config.opening_cash_cents
-    opening_worth = opening_cash + config.opening_stock * config.unit_cost_cents
+    opening_worth = config.opening_cash_cents + config.opening_stock * config.unit_cost_cents
     _check(record["initial_net_worth_cents"] == opening_worth, "episode initial net worth disagrees with configuration")
     _check(record.get("analysis_only") == {"daily_demand": [day.demand for day in market.days]}, "episode demand disagrees with saved market")
     transitions = record.get("transitions")
     _check(isinstance(transitions, list) and bool(transitions), "episode is missing transitions")
+    days = list(iter_replay_days(transitions, market, config))
+    _check(record["final_net_worth_cents"] == days[-1]["settlement"]["net_worth_cents"],
+           "episode final net worth does not reconcile")
+    return days
 
+
+def iter_replay_days(transitions: Iterable[dict], market: MarketInputs, config: EnvironmentConfig) -> Iterator[dict]:
+    """Reconcile step records and yield each day as soon as it is settled."""
+    opening_cash = config.opening_cash_cents
+    opening_worth = opening_cash + config.opening_stock * config.unit_cost_cents
     expected = _decision_open(config, 1, market.days[0], opening_cash, config.opening_stock, None)
     worth = opening_worth
     delivered = 0
-    days = []
+    settled_count = 0
     tools = []
     for transition in transitions:
+        settled_days = []
         _require_fields(transition, {"action", "before", "after", "reward_cents", "net_worth_cents", "fee_cents", "settlements"}, "transition")
         _check(expected is not None and transition["before"] == expected, "decision observation does not reconcile")
         before = expected
@@ -202,7 +212,7 @@ def _episode_days(record: dict, market: MarketInputs, config: EnvironmentConfig)
             settled = settlements[0]
             _close_day(settled, day=day, cash=before["cash_cents"], stock=before["stock"], received=delivered,
                        demand=market_day.demand, ordered=ordered, config=config)
-            days.append({
+            settled_days.append({
                 "settlement": settled, "opening_cash_cents": opening_cash, "opening_net_worth_cents": opening_worth,
                 "public_today": before["public_today"], "public_tomorrow": before["public_tomorrow"],
                 "stop_minute": before["clock_minute"], "tools": tools, "demand": market_day.demand,
@@ -216,7 +226,7 @@ def _episode_days(record: dict, market: MarketInputs, config: EnvironmentConfig)
                 terminal = settlements[1]
                 _close_day(terminal, day=day + 1, cash=opening_cash, stock=next_stock, received=delivered,
                            demand=next_market.demand, ordered=0, config=config)
-                days.append({
+                settled_days.append({
                     "settlement": terminal, "opening_cash_cents": opening_cash, "opening_net_worth_cents": opening_worth,
                     "public_today": None, "public_tomorrow": None, "stop_minute": None, "tools": [], "demand": next_market.demand,
                 })
@@ -229,10 +239,10 @@ def _episode_days(record: dict, market: MarketInputs, config: EnvironmentConfig)
         _check(transition["fee_cents"] == fee and transition["net_worth_cents"] == updated_worth
                and transition["reward_cents"] == updated_worth - worth, f"day {day} reward or fee does not reconcile")
         worth = updated_worth
+        settled_count += len(settled_days)
+        yield from settled_days
 
-    _check(expected is None and len(days) == config.days, "episode ends before its terminal settlement")
-    _check(record["final_net_worth_cents"] == worth, "episode final net worth does not reconcile")
-    return days
+    _check(expected is None and settled_count == config.days, "episode ends before its terminal settlement")
 
 
 def _training_curves(training: Path, settings: dict, manifest: dict) -> dict:

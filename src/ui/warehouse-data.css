@@ -1,0 +1,113 @@
+#signal-warehouse .sw-warehouse-data {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--sw-border);
+  border-radius: 13px;
+  background: var(--sw-paper);
+}
+
+#signal-warehouse .sw-warehouse-data h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+#signal-warehouse .sw-warehouse-data-empty {
+  margin-top: 8px;
+  color: var(--sw-muted);
+}
+
+#signal-warehouse .sw-warehouse-data-summary:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+#signal-warehouse .sw-warehouse-data-summary > div {
+  padding: 8px 10px;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  background: var(--sw-bg);
+}
+
+#signal-warehouse .sw-warehouse-data-summary dt {
+  color: var(--sw-muted);
+  font-size: 12px;
+}
+
+#signal-warehouse .sw-warehouse-data-summary dd {
+  margin: 3px 0 0;
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+#signal-warehouse .sw-warehouse-data-scroll {
+  max-height: 30rem;
+  overflow: auto;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+}
+
+#signal-warehouse .sw-warehouse-data-scroll:focus-visible {
+  outline: 3px solid var(--sw-green);
+  outline-offset: 2px;
+}
+
+#signal-warehouse .sw-warehouse-data-table {
+  width: 100%;
+  min-width: 570px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: start;
+  font-size: 13px;
+}
+
+#signal-warehouse .sw-warehouse-data-table :is(th, td) {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--sw-border);
+}
+
+#signal-warehouse .sw-warehouse-data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--sw-muted);
+  background: var(--sw-paper);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#signal-warehouse .sw-warehouse-data-table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+#signal-warehouse .sw-warehouse-data-table tbody :is(th, td):not(.sw-warehouse-data-action) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#signal-warehouse .sw-warehouse-data-table tbody tr[data-selected="true"] {
+  background: var(--sw-soft);
+}
+
+#signal-warehouse .sw-warehouse-data-table tbody th {
+  padding: 3px 6px;
+}
+
+#signal-warehouse .sw-warehouse-data-table button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font-size: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#signal-warehouse .sw-warehouse-data-table button:focus-visible {
+  outline-offset: -2px;
+}

@@ -13,8 +13,12 @@
  const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');let reduced=motionQuery.matches,busy=false,paused=false,skipping=false,speed=1,runId=0,lastReceipt=null;
  const active=new Set();q('[data-reduce]').checked=reduced;
  const sceneMain=q('.sw-main'),shopSlot=q('.sw-layout'),liveRun={id:'live',name:'当前小店 · 手动经营',records:[]};
+ const shopScreen=q('[data-screen="shop"]'),replayScreen=q('[data-screen="replay"]');
+ const replayHome=replayScreen.parentElement,replayAfter=replayScreen.nextSibling;
  const replayRuns=new Map([['live',liveRun]]);let activeView='shop',replayRunId='demo-rules',replayIndex=27;
+ let warehouseReplayHost=null;
  const researchView=globalThis.LittleSignalResearchView;
+ let agentWarehouse=null,motionRate=1;
  let readingResearch=false;
  const methodNames={none:'不调查',always:'用满调查预算',rules:'固定规则'};
  const lab={running:false,paused:false,stopped:false,token:0,done:0,total:0,config:null,samples:{none:[],always:[],rules:[]},status:'示范实验已完成'};
@@ -42,12 +46,13 @@
   q('[data-replay-prev]').disabled=busy||replayIndex===0;q('[data-replay-next]').disabled=busy||replayIndex>=days-1;
   q('[data-replay-play]').disabled=busy||!currentRecord();
   q('[data-research-file]').disabled=busy||readingResearch;
+  agentWarehouse?.update();
  }
- function phase(name,text,bubble){all('[data-phase]').forEach(n=>n.dataset.active=String(n.dataset.phase===name));q('[data-live]').textContent=text;q('[data-status]').textContent=({orders:'新订单来了',packing:'机器人打包中',shipping:'快递发车',restock:'补货入库',closing:'收工盘点',ready:'准备营业'})[name]||'准备营业';q('[data-bubble]').textContent=bubble||text;}
+ function phase(name,text,bubble){all('[data-phase]').forEach(n=>n.dataset.active=String(n.dataset.phase===name));const line=q('[data-live]');delete line.dataset.i18nZh;delete line.dataset.i18nEn;line.textContent=text;q('[data-status]').textContent=({orders:'新订单来了',packing:'机器人打包中',shipping:'快递发车',restock:'补货入库',closing:'收工盘点',ready:'准备营业'})[name]||'准备营业';q('[data-bubble]').textContent=bubble||text;}
  function toast(text){q('[data-scene-toast]').hidden=false;q('[data-scene-toast]').textContent=text;}
  function animate(el,frames,ms,options={}){
   if(reduced||skipping||!ms)return Promise.resolve();
-  const a=el.animate(frames,{duration:ms,easing:'ease-in-out',fill:'none',...options});a.playbackRate=speed;if(paused)a.pause();active.add(a);
+  const a=el.animate(frames,{duration:ms,easing:'ease-in-out',fill:'none',...options});a.playbackRate=speed*motionRate;if(paused)a.pause();active.add(a);
   return a.finished.catch(()=>{}).finally(()=>{active.delete(a);a.cancel()});
  }
  function wait(ms){return animate(q('.sw-world'),[{outlineOffset:'0px'},{outlineOffset:'0px'}],ms)}
@@ -104,7 +109,7 @@
    phase('restock',`第 ${r.next.day} 天清晨：${r.arrived} 件补货到达，正在卸货入库。`,'补货车来啦！清点数量，搬上货架。');q('[data-day-label]').textContent='次日清晨 · 补货到达';await driveIn(true);await walk('dock');q('.sw-carry').hidden=false;
    const {w,h}=dimensions();for(let i=0;i<Math.min(3,r.arrivals.length);i++){await transfer([truck().offsetLeft+35,truck().offsetTop+25],[w*.12+24,160+i*45],650);}
    await walk('shelf');q('.sw-carry').hidden=true;toast(r.arrived+' 件补货入库 · 新一天准备好了');setTruckCargo(0);await driveOut();await walk('home');
-  }else if(!r.next.finished){phase('restock',`第 ${r.next.day} 天清晨：今天没有到期补货，库存按实际余量保留。`,'今天没有到货，先看看剩下的库存。');await wait(400)}
+  }else if(!r.next.finished&&!r.pendingArrival){phase('restock',`第 ${r.next.day} 天清晨：今天没有到期补货，库存按实际余量保留。`,'今天没有到货，先看看剩下的库存。');await wait(400)}
  }
  async function startDay(){
   if(busy||s.finished||activeView!=='shop')return;const id=++runId,r=simulateDay();busy=true;paused=false;skipping=false;q('[data-receipt]').hidden=true;q('[data-scene-toast]').hidden=true;syncControls();
@@ -120,6 +125,10 @@
   }
  }
  function finishActive(){for(const a of active){try{a.finish()}catch{a.cancel()}}}
+ function skipPlayback(){
+  if(!busy||skipping)return;
+  skipping=true;paused=false;finishActive();syncControls();
+ }
  function currentRecord(){
   const run=replayRuns.get(replayRunId),record=run?.records[replayIndex];
   if(!record||!run.episode)return record||null;
@@ -130,7 +139,8 @@
    day:closed.day,sold:closed.sold_units,missed:closed.unfilled_units,arrived,
    orders:closed.sold_units?[{i:0,qty:closed.sold_units}]:[],arrivals:arrived?[{i:0,qty:arrived}]:[],
    before:{stock:[closed.opening_stock,0,0]},
-   next:{day:tomorrow?.day||closed.day,stock:[closed.closing_stock+arrived,0,0],finished:!tomorrow},
+   next:{day:tomorrow?.day||closed.day,stock:[closed.closing_stock+arrived,0,0],finished:record.stop_minute===null},
+   pendingArrival:!tomorrow,
    researchDay:record,
   };
  }
@@ -139,31 +149,58 @@
   const home=position('home');robot().style.left=home[0]+'px';robot().style.top=home[1]+'px';truck().style.left=position('outside')[0]+'px';
   all('[data-shelf]').forEach(row=>row.innerHTML=parcel().repeat(Math.min(3,Math.ceil(state.stock[Number(row.dataset.shelf)]/10))));
  }
- function setView(view){
-  if(busy)return;activeView=view;all('[data-screen]').forEach(n=>n.hidden=n.dataset.screen!==view);all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
-  q('[data-nav-note]').textContent=view==='shop'?'同一间小店，三个观察角度':view==='lab'?'实验暂停与动画暂停各自独立':'回放使用历史记录，不改动当前小店';
+ const viewNotes={
+  shop:['同一间小店，三个观察角度','One shop. Three ways to explore it.'],
+  lab:['实验暂停与动画暂停各自独立','Experiment pause and animation pause are independent'],
+  replay:['回放使用历史记录，不改动当前小店','Historical playback leaves the live store unchanged'],
+  agent:['正在查看智能体的经营记录','Viewing agent operating records'],
+ };
+ function setView(view,warehouse=null){
+  if(busy)return false;
+  activeView=view;warehouseReplayHost=view==='replay'?warehouse:null;
+  if(warehouseReplayHost){
+   if(replayScreen.parentElement!==warehouseReplayHost)warehouseReplayHost.append(replayScreen);
+  }else if(replayScreen.parentElement!==replayHome){
+   replayHome.insertBefore(replayScreen,replayAfter);
+  }
+  shopScreen.toggleAttribute('data-agent-embedded',Boolean(warehouseReplayHost));
+  const tab=warehouseReplayHost?'shop':view;
+  all('[data-screen]').forEach(n=>n.hidden=n.dataset.screen!==view&&n.dataset.screen!==tab);
+  all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===tab)));
+  researchView.setText(q('[data-nav-note]'),viewNotes[warehouseReplayHost?'agent':view]);
   if(view==='shop'){shopSlot.insertBefore(sceneMain,q('.sw-panel'));render();resetScene(s);q('.sw-scene-title h3').textContent='今天，也要把每一单好好打包。';phase('ready','小店状态已保留，可以继续调查和营业。','回到我们的小店，继续好好开店。');q('[data-status]').textContent=s.finished?'经营完成':'准备营业'}
   else if(view==='lab'){q('[data-day]').textContent=s.day;q('[data-day-label]').textContent='当前小店状态已保留';renderLab()}
   else{q('[data-replay-stage]').append(sceneMain);refreshReplaySources();renderReplay()}
   syncControls();icons();
+  return true;
  }
  function refreshReplaySources(){
-  const available=[...replayRuns.values()].filter(r=>r.records.length);
-  if(!replayRuns.get(replayRunId)?.records.length)replayRunId=available.find(r=>r.id==='demo-rules')?.id||available[0]?.id||'live';
+  const available=[...replayRuns.values()].filter(r=>r.records.length&&(!warehouseReplayHost||r.episode));
+  if(!available.some(r=>r.id===replayRunId)){
+   replayRunId=available.find(r=>r.id==='demo-rules')?.id||available[0]?.id||'live';
+   if(warehouseReplayHost)replayIndex=0;
+  }
   const select=q('[data-replay-source]');
   const options=available.map(run=>{
    const option=document.createElement('option');option.value=run.id;
-   if(run.episode)researchView.setText(option,researchView.seriesLabel(run.episode));
+   if(run.episode)researchView.setText(option,recordLabel(run));
    else option.textContent=run.name;
    return option;
   });
   if(!options.length)options.push(new Option('暂无完整记录','live'));
   select.replaceChildren(...options);select.value=replayRunId;
+  agentWarehouse?.update();
+ }
+ function recordLabel(run){
+  if(run.kind!=='inference')return researchView.seriesLabel(run.episode);
+  const seed=run.episode.seed;
+  const shortId=run.id.replace('inference-','').slice(0,8);
+  return [`实时经营 · 市场 ${seed} · ${shortId}`,`Live inference · Market ${seed} · ${shortId}`];
  }
  function renderResearchDay(run,r){
   const day=r.researchDay,closed=day.settlement,episode=run.episode;
   const {setText,cents,clock,toolNames}=researchView;
-  setText(q('[data-replay-source-label]'),researchView.seriesLabel(episode));
+  setText(q('[data-replay-source-label]'),recordLabel(run));
   const identity=`${episode.controller_id} · ${episode.model_id?`${episode.model_id} · `:''}${episode.input_id}`;
   setText(q('[data-replay-event]'),[`策略、模型与市场输入：${identity}`,`Policy, model and market input: ${identity}`]);
   const ledger=q('[data-replay-ledger]');ledger.replaceChildren();
@@ -201,14 +238,19 @@
    `实际需求 ${day.demand} 件，发出 ${r.sold} 件，售价 ${cents(run.config.selling_price_cents)}。`,
    `Realized demand: ${day.demand} units. Shipped: ${r.sold} units. Selling price: ${cents(run.config.selling_price_cents)}.`,
   ]);
+  agentWarehouse?.renderDecision(run.episode,day);
+ }
+ function renderReplayDays(run){
+  q('[data-replay-day]').innerHTML=run.records.map((record,i)=>`<option value="${i}" ${i===replayIndex?'selected':''}>第 ${record.settlement?.day??record.day} 天 · ${record.settlement?.sold_units??record.sold} 单</option>`).join('');
  }
  function renderReplay(){
+  agentWarehouse?.renderDecision(null);
   for(const selector of ['[data-replay-source-label]','[data-replay-event]','[data-replay-reason]','[data-replay-truth]']){
    delete q(selector).dataset.i18nZh;delete q(selector).dataset.i18nEn;
   }
   const run=replayRuns.get(replayRunId);if(!run?.records.length){q('[data-replay-day]').innerHTML='<option>暂无日期</option>';q('[data-replay-title]').textContent='还没有完整的经营记录';q('[data-replay-event]').textContent='先让小店营业一天，或在研究台完成至少一个回合。';q('[data-replay-ledger]').innerHTML='';q('[data-tool-trace]').innerHTML='';q('[data-replay-reason]').textContent='完整记录会出现在这里。';q('[data-replay-truth]').innerHTML='';q('[data-replay-source-label]').textContent='等待记录';q('[data-day]').textContent=s.day;q('[data-day-label]').textContent='当前小店状态已保留';resetScene(s);phase('ready','还没有完整记录，先让小店营业一天。','等有了经营记录，就能回看这一天。');syncControls();q('[data-replay-prev]').disabled=true;q('[data-replay-next]').disabled=true;return}
   replayIndex=Math.max(0,Math.min(replayIndex,run.records.length-1));const r=currentRecord();
-  q('[data-replay-day]').innerHTML=run.records.map((record,i)=>`<option value="${i}" ${i===replayIndex?'selected':''}>第 ${record.settlement?.day??record.day} 天 · ${record.settlement?.sold_units??record.sold} 单</option>`).join('');
+  renderReplayDays(run);
   q('[data-replay-title]').textContent='第 '+r.day+' 天 · '+r.sold+' 单出发';
   if(run.episode)renderResearchDay(run,r);
   else{
@@ -225,13 +267,25 @@
   }
   syncControls();
  }
- async function playReplay(){
+ async function playReplay({compact=false}={}){
   const r=currentRecord();if(busy||activeView!=='replay'||!r)return;
-  busy=true;paused=false;skipping=false;resetScene(r.before);syncControls();
-  try{await playDay(r)}finally{finishActive();busy=false;paused=false;skipping=false;resetScene(r.next);q('[data-day]').textContent=r.day;q('[data-day-label]').textContent='历史记录 · 回放完成';phase('ready',`第 ${r.day} 天回放结束：发出 ${r.sold} 单，次日入库 ${r.arrived} 件。`,'这一段故事播放完了，当前小店没有变化。');q('[data-status]').textContent='回放完成';q('[data-monitor]').textContent='原记录 '+r.sold+' 单';syncControls();}
+  busy=true;paused=false;skipping=false;motionRate=compact?8:1;resetScene(r.before);syncControls();
+  try{
+   if(r.researchDay){agentWarehouse?.showDecisionStep('observation');await wait(650);agentWarehouse?.showDecisionStep('action');await wait(850);agentWarehouse?.showDecisionStep('outcome')}
+   await playDay(r);
+  }finally{
+   finishActive();busy=false;paused=false;skipping=false;motionRate=1;agentWarehouse?.showDecisionStep(null);resetScene(r.next);
+   q('[data-day]').textContent=r.day;q('[data-day-label]').textContent='历史记录 · 回放完成';
+   phase('ready',`第 ${r.day} 天回放结束：发出 ${r.sold} 单，次日入库 ${r.arrived} 件。`,'这一段故事播放完了，当前小店没有变化。');
+   if(r.pendingArrival&&!r.next.finished)researchView.setText(q('[data-live]'),[`第 ${r.day} 天回放结束，发出 ${r.sold} 单。次日到货尚无记录。`,`Day ${r.day} replay complete. ${r.sold} orders shipped. The next delivery has not been recorded yet.`]);
+   q('[data-status]').textContent='回放完成';q('[data-monitor]').textContent='原记录 '+r.sold+' 单';
+   const run=replayRuns.get(replayRunId);
+   if(q('[data-replay-day]').options.length!==run.records.length)renderReplayDays(run);
+   syncControls();
+  }
  }
  async function importResearch(file){
-  if(!file||readingResearch||busy)return;
+  if(!file||readingResearch||busy)return false;
   const status=q('[data-research-status]');
   readingResearch=true;syncControls();status.dataset.state='loading';
   researchView.setText(status,['正在校验研究记录…','Validating research records…']);
@@ -241,12 +295,13 @@
    if(busy)throw new Error('busy');
    const preview=document.createElement('div');
    researchView.render(preview,bundle);
-   const selected=replayRuns.get(replayRunId)?.episode;
+   const selectedRun=replayRuns.get(replayRunId);
+   const selected=selectedRun?.kind==='archive'?selectedRun.episode:null;
    let retainedSelection=false;
-   for(const [id,run] of replayRuns)if(run.episode)replayRuns.delete(id);
+   for(const [id,run] of replayRuns)if(run.kind==='archive')replayRuns.delete(id);
    bundle.episodes.forEach((episode,index)=>{
     const id=`research-${index}`;
-    replayRuns.set(id,{id,episode,records:episode.days,config:bundle.run.config});
+    replayRuns.set(id,{id,kind:'archive',episode,records:episode.days,config:bundle.run.config});
     if(selected&&episode.seed===selected.seed&&episode.input_id===selected.input_id&&episode.controller_id===selected.controller_id&&episode.model_id===selected.model_id){
      replayRunId=id;retainedSelection=true;
     }
@@ -257,6 +312,7 @@
    refreshReplaySources();if(activeView==='replay')renderReplay();
    status.dataset.state='success';
    researchView.setText(status,[`已导入 ${bundle.episodes.length} 个研究回合。`,`Imported ${bundle.episodes.length} research episodes.`]);
+   return true;
   }catch(error){
    status.dataset.state='error';
    const messages={
@@ -264,6 +320,7 @@
     busy:['无法导入。请在播放结束后重新选择文件。','Could not import this file. Choose it again after playback ends.'],
    };
    researchView.setText(status,messages[error.message]||['无法导入。请检查研究记录的版本、格式及账目。','Could not import this file. Check the research record version, format, and ledger.']);
+   return false;
   }finally{readingResearch=false;q('[data-research-file]').value='';syncControls()}
  }
  function newTrial(){return {day:1,cash:5000,stock:[36,25,9],pending:[],calls:[],toolLog:[],time:0,fees:0,sales:0,lost:0,total:0,estimate:null,quote:null,finished:false,result:'',logs:[]}}
@@ -331,7 +388,7 @@
   const b=ev.target.closest('button');if(!b||b.disabled)return;
   if(b.hasAttribute('data-view'))setView(b.dataset.view);
   else if(b.hasAttribute('data-research-trace')){
-   const run=[...replayRuns.values()].find(run=>run.episode?.controller_id===b.dataset.researchTrace);
+   const run=[...replayRuns.values()].find(run=>run.kind==='archive'&&run.episode.controller_id===b.dataset.researchTrace);
    if(run){replayRunId=run.id;replayIndex=0;setView('replay')}
   }
   else if(b.hasAttribute('data-trace')){replayRunId='demo-'+b.dataset.trace;replayIndex=27;setView('replay')}
@@ -345,15 +402,52 @@
   else if(b.hasAttribute('data-investigate')){const i=[0,1,2,3,4].find(i=>!s.calls.includes(i)&&s.cash>=tools[i].fee);if(i!==undefined)useTool(i)}
   else if(b.hasAttribute('data-open'))startDay().catch(()=>{q('[data-live]').textContent='动画已结束，当日经营结算已完成。'});
   else if(b.hasAttribute('data-pause')){paused=!paused;for(const a of active)paused?a.pause():a.play();q('[data-status]').textContent=paused?'已暂停':'继续播放';syncControls()}
-  else if(b.hasAttribute('data-skip')){skipping=true;paused=false;finishActive();syncControls()}
+  else if(b.hasAttribute('data-skip'))skipPlayback();
  });
  q('[data-replay-source]').addEventListener('change',ev=>{replayRunId=ev.target.value;replayIndex=0;renderReplay()});
  q('[data-replay-day]').addEventListener('change',ev=>{replayIndex=Number(ev.target.value);renderReplay()});
  q('[data-research-file]').addEventListener('change',ev=>importResearch(ev.target.files[0]));
  all('[data-config]').forEach(n=>n.addEventListener('change',()=>{q('[data-lab-detail]').textContent='设置已更改。下方仍显示上一次结果，重新运行后更新。'}));
- q('[data-speed]').addEventListener('change',ev=>{speed=Number(ev.target.value);for(const a of active)a.updatePlaybackRate(speed)});
+ q('[data-speed]').addEventListener('change',ev=>{speed=Number(ev.target.value);for(const a of active)a.updatePlaybackRate(speed*motionRate)});
  q('[data-reduce]').addEventListener('change',ev=>{reduced=ev.target.checked;if(reduced){paused=false;finishActive()}syncControls()});
  motionQuery.addEventListener('change',ev=>{reduced=ev.matches;q('[data-reduce]').checked=reduced;if(reduced){paused=false;finishActive()}syncControls()});
  const observer=new ResizeObserver(()=>{if(!busy){const p=position('home');robot().style.left=p[0]+'px';robot().style.top=p[1]+'px';truck().style.left=position('outside')[0]+'px'}});observer.observe(q('.sw-world'));
+ globalThis.LittleSignalApp=Object.freeze({importResearch});
+ agentWarehouse=globalThis.LittleSignalAgentWarehouse?.mount(root,{
+  state:()=>({view:activeView,inWarehouse:Boolean(warehouseReplayHost),recordId:replayRunId,dayIndex:replayIndex,busy,readingResearch}),
+  record:()=>replayRuns.get(replayRunId)||null,
+  archives:()=>[...replayRuns.values()].filter(run=>run.kind==='archive'),
+  showShop:()=>setView('shop'),
+  showLab:()=>setView('lab'),
+  importResearch,
+  openDay:(id,index,{warehouse=warehouseReplayHost}={})=>{
+   const run=replayRuns.get(id);
+   if(busy||!run?.records[index]||(warehouse&&!run.episode))return false;
+   replayRunId=id;replayIndex=index;
+   if(activeView==='replay'&&warehouse===warehouseReplayHost){
+    q('[data-replay-source]').value=id;
+    renderReplay();
+   }else{
+    setView('replay',warehouse);
+    const focusTarget=warehouse?q('[data-replay-day]'):q('[data-replay-stage]');
+    if(!warehouse)focusTarget.tabIndex=-1;
+    focusTarget.focus({preventScroll:true});
+   }
+   return true;
+  },
+  playDay:playReplay,
+  skipPlayback,
+  startLiveRecord:(id,episode,config)=>{
+   if(!replayRuns.has(id))replayRuns.set(id,{id,kind:'inference',episode,config,records:[]});
+  },
+  appendLiveDays:(id,days)=>{
+   const run=replayRuns.get(id);
+   if(!run||!days.length)return;
+   const wasEmpty=run.records.length===0;
+   for(const day of days)if(day.settlement.day===run.records.length+1)run.records.push(day);
+   if(wasEmpty&&run.records.length)refreshReplaySources();
+   if(activeView==='replay'&&replayRunId===id&&!busy)renderReplay();
+  },
+ });
  render();primeExperiment();
 })();

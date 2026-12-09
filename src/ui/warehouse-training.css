@@ -1,0 +1,45 @@
+#signal-warehouse .sw-warehouse-training {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sw-border);
+}
+
+#signal-warehouse .sw-warehouse-training-info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+#signal-warehouse .sw-warehouse-training h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#signal-warehouse .sw-warehouse-training p {
+  color: var(--sw-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#signal-warehouse .sw-warehouse-training [data-error="true"],
+#signal-warehouse [data-warehouse-training-message] {
+  color: var(--sw-alert);
+}
+
+#signal-warehouse .sw-warehouse-training progress {
+  width: min(100%, 260px);
+  height: 9px;
+  margin-top: 5px;
+  accent-color: var(--sw-green);
+}
+
+#signal-warehouse .sw-warehouse-training-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

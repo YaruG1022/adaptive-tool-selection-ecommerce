@@ -1,0 +1,105 @@
+#signal-warehouse .sw-training {
+  min-width: 0;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--sw-border);
+  border-radius: 17px;
+  background: var(--sw-paper);
+}
+
+#signal-warehouse .sw-training [hidden] { display: none; }
+
+#signal-warehouse .sw-training-heading,
+#signal-warehouse .sw-training-controls,
+#signal-warehouse .sw-training-results,
+#signal-warehouse .sw-training-transport {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#signal-warehouse .sw-training-heading { align-items: center; justify-content: space-between; }
+#signal-warehouse .sw-training-heading h3 { font-size: 16px; }
+#signal-warehouse .sw-training-heading .sw-primary {
+  width: auto;
+  min-height: 44px;
+  margin-top: 0;
+}
+
+#signal-warehouse .sw-training-controls,
+#signal-warehouse .sw-training-results { margin-top: 12px; }
+
+#signal-warehouse .sw-training-controls label,
+#signal-warehouse .sw-training-transport label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--sw-muted);
+  font-size: 12px;
+}
+
+#signal-warehouse .sw-training-controls label { flex: 1 1 190px; }
+
+#signal-warehouse .sw-training button:not(.sw-primary),
+#signal-warehouse .sw-training select,
+#signal-warehouse .sw-training a {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--sw-border);
+  border-radius: 9px;
+  background: var(--sw-bg);
+  color: var(--sw-ink);
+  font-size: 13px;
+}
+
+#signal-warehouse .sw-training select { max-width: 100%; }
+#signal-warehouse .sw-training a { display: inline-flex; align-items: center; text-decoration: none; }
+#signal-warehouse .sw-training a:focus-visible { outline: 3px solid var(--sw-green); outline-offset: 3px; }
+#signal-warehouse .sw-training :is(button:not(.sw-primary):enabled, a):hover { background: var(--sw-soft); }
+
+#signal-warehouse .sw-training-service,
+#signal-warehouse .sw-training-progress { margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
+
+#signal-warehouse .sw-training [data-error="true"] { color: var(--sw-alert); }
+#signal-warehouse .sw-training-progress progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin-top: 4px;
+  accent-color: var(--sw-green);
+}
+
+#signal-warehouse .sw-training-timeline {
+  min-width: 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--sw-border);
+}
+
+#signal-warehouse .sw-training-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+#signal-warehouse .sw-training-stats div {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  background: var(--sw-bg);
+}
+
+#signal-warehouse .sw-training-stats dt { color: var(--sw-muted); font-size: 12px; }
+#signal-warehouse .sw-training-stats dd { margin: 1px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+#signal-warehouse .sw-training-figure { min-height: 104px; margin: 0; }
+#signal-warehouse .sw-training-figure p { padding: 16px 0; color: var(--sw-muted); }
+#signal-warehouse .sw-training-figure svg { display: block; width: 100%; height: auto; }
+#signal-warehouse .sw-training-figure text { fill: var(--sw-muted); font-size: 12px; }
+#signal-warehouse .sw-training-grid { stroke: var(--sw-border); }
+#signal-warehouse .sw-training-line { fill: none; stroke: var(--sw-green); stroke-width: 2; }
+#signal-warehouse .sw-training-point { fill: var(--sw-green); }
+#signal-warehouse .sw-training-transport { align-items: center; }
+#signal-warehouse .sw-training-transport label { flex: 1 1 130px; }
+#signal-warehouse .sw-training-transport input { width: 100%; min-height: 44px; margin: 0; accent-color: var(--sw-green); }

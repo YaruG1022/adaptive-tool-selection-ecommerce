@@ -1,7 +1,7 @@
 """Evaluate the frozen DQN and fixed baselines on matching held-out markets."""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, fields, replace
 from hashlib import sha256
 import json
@@ -13,7 +13,7 @@ from statistics import mean
 from tempfile import TemporaryDirectory
 
 from ..controllers.baselines import BASELINE_IDS, make_baselines
-from ..environment import DayInput, EnvironmentConfig, MarketInputs, ShopEnvironment, generate_market
+from ..environment import Action, DayInput, EnvironmentConfig, MarketInputs, Observation, ShopEnvironment, generate_market
 from ..policies.replenishment import replenishment_units
 from .baseline_comparison import METRIC_FIELDS, _episode_metrics, _source_revision, _write_csv, _write_json
 from .protocol import DEFAULT_CONFIG, _require_fields, load_protocol, market_bundle
@@ -67,7 +67,8 @@ def paired_bootstrap(
     return _percentile(values, tail), _percentile(values, 1 - tail)
 
 
-def _load_selection(training: Path, protocol: dict) -> tuple[dict, dict, dict[int, Path]]:
+def load_frozen_selection(training: Path, protocol: dict) -> tuple[dict, dict, dict[int, Path]]:
+    """Resolve the saved selection and ensure all checkpoint paths belong to its archive."""
     recorded_protocol, _ = load_protocol(training / "protocol.json")
     if recorded_protocol != protocol:
         raise ValueError("training protocol does not match the requested frozen protocol")
@@ -144,6 +145,21 @@ def _held_out_markets(protocol: dict, config: EnvironmentConfig, inputs: Path | 
     if set(by_seed) != set(seeds):
         raise ValueError("saved markets must contain each held-out seed exactly once")
     return tuple(by_seed[seed] for seed in seeds)
+
+
+def load_frozen_controller(
+    selection: dict, seed: int, checkpoint: Path, config: EnvironmentConfig,
+) -> tuple[str, Callable[[Observation], Action]]:
+    """Load a verified controller and its research identity for an evaluation or a live run."""
+    from ..controllers.dqn import load_controller
+
+    digest = selection["checkpoints"][str(seed)]["sha256"]
+    if sha256(checkpoint.read_bytes()).hexdigest() != digest:
+        raise ValueError(f"checkpoint {seed} failed SHA-256 verification")
+    candidate_id = selection["candidate_id"]
+    episode = selection["checkpoint_episode"]
+    model_id = f"{candidate_id}:seed-{seed}:episode-{episode}:sha256:{digest}"
+    return model_id, load_controller(checkpoint, config, expected_identity=(candidate_id, seed, episode))
 
 
 def _paired_rows(metrics: list[dict]) -> list[dict]:
@@ -329,20 +345,12 @@ def run_evaluation(
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"output directory already exists: {output}")
     protocol, config = load_protocol(protocol_path)
-    selection, training_config, checkpoints = _load_selection(training.resolve(), protocol)
+    selection, training_config, checkpoints = load_frozen_selection(training.resolve(), protocol)
 
-    from ..controllers.dqn import load_controller
-
-    learned = {}
-    for seed, checkpoint in checkpoints.items():
-        digest = selection["checkpoints"][str(seed)]["sha256"]
-        if sha256(checkpoint.read_bytes()).hexdigest() != digest:
-            raise ValueError(f"checkpoint {seed} failed SHA-256 verification")
-        candidate_id = selection["candidate_id"]
-        episode = selection["checkpoint_episode"]
-        model_id = f"{candidate_id}:seed-{seed}:episode-{episode}:sha256:{digest}"
-        controller = load_controller(checkpoint, config, expected_identity=(candidate_id, seed, episode))
-        learned[seed] = model_id, controller
+    learned = {
+        seed: load_frozen_controller(selection, seed, checkpoint, config)
+        for seed, checkpoint in checkpoints.items()
+    }
 
     markets = _held_out_markets(protocol, config, inputs)
     revision = _source_revision()

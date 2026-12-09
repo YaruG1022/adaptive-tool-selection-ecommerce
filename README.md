@@ -22,6 +22,18 @@ The project plan documents the decision clock and a worked example. [Project pla
 
 Download or clone this public repository and open `index.html` in Edge, Chrome, or Firefox. Keep the directory structure intact. The warehouse and built-in demonstration run directly from disk without a build step.
 
+For web training and live model runs, install the Python research dependency and start the local server from the repository root in PowerShell.
+
+```powershell
+python -m pip install -r research/requirements-dqn.txt
+$env:PYTHONPATH = (Resolve-Path 'research/src').Path
+python -B -m little_signal_shop.web
+```
+
+Open [the local app](http://127.0.0.1:8000). Warehouse can start training, open a completed evaluation, or run a trained model for 90 days with a market seed. Choose **Animation** or **Data** to see the same operating record and selected day. The data view shows the total fees, unfilled units, and latest or final net worth alongside a daily table. Research Lab has detailed training charts, playback, history, and downloads. Web runs are saved under `artifacts/web-runs/`. Live runs use a completed training run or the local Phase 4 archive. [Web server and research setup](research/README.md#run-the-web-research-app)
+
+In Animation view, **Watch agent decisions** plays the saved record from day 1 through day 90 in one click. Use the player's date selector to inspect a specific day.
+
 The interface starts in English. The header's `中文` / `English` button switches languages without resetting the current screen, store, experiment settings, selected record, or playback. Reloading starts a fresh English session.
 
 Lucide 1.17.0 icons load from a pinned unpkg URL. If the resource is unavailable, icons may be absent; business logic and controls still run.
@@ -34,13 +46,13 @@ Generated runs, checkpoints, and browser bundles are ignored by Git. In a fresh 
 
 | Screen | Implemented behavior |
 | --- | --- |
-| Warehouse | Paid information tools, a two-call daily budget, procurement, stock, delayed deliveries, sales, settlement, and picking/packing/shipping animations |
-| Research Lab | Import local research results and inspect held-out trajectories and validation-at-checkpoint curves. Run the separate browser demonstration with configurable reliability, volatility, cost, and seed count |
-| Business Replay | Inspect recorded decisions, paid estimates, cash movements, stockouts, and post-hoc demand from the live shop, demonstration, or imported research. Play the recorded receipts while preserving live state |
+| Warehouse | Operate the manual shop, start training, or review saved and live agent runs with the warehouse animation or a daily data table |
+| Research Lab | Train and evaluate a fresh model through the local server, follow or replay training progress, download results, import archives, and run the built-in browser comparison |
+| Business Replay | Play recorded decisions and receipts from the manual shop, browser demonstration, formal evaluation, or a live model run. Inspect tool calls, sales, settlement, and post-hoc demand |
 
 Playback supports pause, speed changes, skipping, and reduced motion. Experiment pause is independent of warehouse playback. The manual store starts on day 28; research demonstration episodes run from day 1 through day 90.
 
-The live shop, demonstration, and imported records stay in browser memory and reset on refresh. The browser uses the archived research results for inspection and replay. Returns, promotions, and broader accounting remain future work. The browser demonstration applies its own ending inventory discount.
+The manual shop, browser demonstration, and locally imported records stay in browser memory and reset on refresh. Server-side training and live model runs are saved on disk. Returns, promotions, and broader accounting remain future work. The browser demonstration applies its own ending inventory discount.
 
 ## Implementation phases
 
@@ -74,7 +86,7 @@ The environment and fixed baselines use the Python standard library. DQN trainin
 
 ## Verification and limitations
 
-Local verification passed 39 Python tests, five JavaScript tests, and the Chromium integration test for archive import, bilingual replay, and preservation of live store state. [Test instructions](tests/README.md)
+Local verification passed 39 Python tests, five JavaScript tests, and Chromium integration checks for archive import, bilingual replay, and preservation of manual shop state. The web workflow was also verified with fresh training, result download, Warehouse playback, and a saved 90-day live run. [Test instructions](tests/README.md)
 
 The experimental results apply to the single-product simulation with a fixed selling price and replenishment rule. [Scope and reproduction](docs/held-out-v1-results.md#limits-and-reproduction)
 
