@@ -6,6 +6,10 @@ A research project studying when an autonomous e-commerce agent should acquire i
 
 Little Signal Shop includes a standalone browser prototype with an animated warehouse, Research Lab, and read-only Business Replay, alongside a Python environment for training and evaluating tool-selection policies.
 
+## Final report and PPO verification
+
+Run `python -B scripts/verify_report.py` from the repository root to check Table 5 and the paired comparisons using the saved PPO outcomes. The [PPO reproduction guide](docs/ppo-initialization-results.md) also covers training from scratch and reproducing the supervised comparison. The browser demo shows the original DQN.
+
 **Status.** Phases 0–6 are complete, from preserving the browser prototype through evaluating the trained policies and integrating the archived results into Research Lab and Business Replay. [Implementation plan](docs/implementation-plan.md#phase-overview)
 
 **First evaluation.** The evaluation covered 512 episodes across 64 synthetic held-out markets, using three baseline policies and five selected Deep Q-Network (DQN) checkpoints. The DQN policies made zero tool calls across their 320 episodes. Their mean final net worth was $47.23 lower than the uncertainty-threshold baseline, with a 95% paired bootstrap interval of −$68.63 to −$26.36 for DQN minus baseline. [Held-out evaluation report](docs/held-out-v1-results.md)

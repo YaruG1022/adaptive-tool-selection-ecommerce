@@ -2,6 +2,10 @@
 
 The first research environment simulates one product over 90 days using two paid tools and a fixed replenishment policy. It runs on Python 3.10 or newer with the standard library. See [environment v1](../contracts/environment-v1.md) for the exact clock, market generator, ledger, and record format.
 
+## Final report and PPO verification
+
+Run `python -B scripts/verify_report.py` from the repository root to check Table 5 and the paired comparisons using the saved PPO outcomes. The [PPO reproduction guide](../docs/ppo-initialization-results.md) also covers training from scratch and reproducing the supervised comparison. The browser demo shows the original DQN.
+
 ## Run the web research app
 
 Use a Python environment with the PyTorch dependency installed. From the repository root, run:

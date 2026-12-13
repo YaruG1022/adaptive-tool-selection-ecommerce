@@ -1,0 +1,90 @@
+{
+  "experiment": "ppo-initialization-v1",
+  "split": "held_out",
+  "market_count": 512,
+  "learning_seed_count": 3,
+  "episode_count": 3072,
+  "by_controller": {
+    "cold": {
+      "episode_count": 1536,
+      "mean_final_net_worth_cents": 269740.2994791667,
+      "mean_tool_fees_cents": 13478.841145833334,
+      "mean_tool_calls": 86.31575520833333,
+      "mean_sold_units": 677.859375,
+      "mean_unfilled_units": 40.142578125,
+      "mean_remaining_units": 2.123046875,
+      "mean_stops_with_tool_available": 65.97265625
+    },
+    "warm": {
+      "episode_count": 1536,
+      "mean_final_net_worth_cents": 271147.3307291667,
+      "mean_tool_fees_cents": 12471.809895833334,
+      "mean_tool_calls": 81.64192708333333,
+      "mean_sold_units": 678.8938802083334,
+      "mean_unfilled_units": 39.108072916666664,
+      "mean_remaining_units": 2.1920572916666665,
+      "mean_stops_with_tool_available": 68.6640625
+    }
+  },
+  "by_learning_seed": [
+    {
+      "learning_seed": 9173,
+      "cold_mean_final_net_worth_cents": 269462.109375,
+      "warm_mean_final_net_worth_cents": 271207.6171875,
+      "mean_delta": 1745.5078125,
+      "market_outcomes": {
+        "win": 422,
+        "tie": 2,
+        "loss": 88
+      }
+    },
+    {
+      "learning_seed": 9187,
+      "cold_mean_final_net_worth_cents": 269847.4609375,
+      "warm_mean_final_net_worth_cents": 271069.53125,
+      "mean_delta": 1222.0703125,
+      "market_outcomes": {
+        "win": 386,
+        "tie": 8,
+        "loss": 118
+      }
+    },
+    {
+      "learning_seed": 9203,
+      "cold_mean_final_net_worth_cents": 269911.328125,
+      "warm_mean_final_net_worth_cents": 271164.84375,
+      "mean_delta": 1253.515625,
+      "market_outcomes": {
+        "win": 377,
+        "tie": 6,
+        "loss": 129
+      }
+    }
+  ],
+  "primary_contrast": {
+    "candidate": "warm",
+    "reference": "cold",
+    "metric": "final_net_worth_cents",
+    "mean_delta": 1407.03125,
+    "confidence_level": 0.95,
+    "confidence_interval": [
+      1117.119140625,
+      1739.8453776041667
+    ],
+    "market_only_confidence_interval": [
+      1249.803059895833,
+      1559.9690755208335
+    ],
+    "market_outcomes": {
+      "win": 417,
+      "tie": 1,
+      "loss": 94
+    },
+    "seed_market_outcomes": {
+      "win": 1185,
+      "tie": 16,
+      "loss": 335
+    }
+  },
+  "frozen_selection_sha256": "e4ab34b51e8ec0734c4a5ae21f4005e3446b0d1fba8425bae69f930b8bae330e"
+}
