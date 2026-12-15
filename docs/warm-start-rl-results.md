@@ -24,16 +24,18 @@ An independent check reconciled the 1,024 episode ledgers against both the rewar
 
 ## Reproduce the experiment
 
-Run from the repository root with Python and PyTorch installed and the original v2 supervised weights available. Use a new output directory.
+Run from the repository root with [PyTorch installed](../research/requirements-dqn.txt). Use a fresh output directory. The first command after setting the paths rebuilds the supervised model. If you already ran the [v2 experiment](held-out-v2-results.md#reproduce-the-follow-up), you can set `$teacher` to that run’s `paired` directory and skip that command.
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path 'research/src').Path
-$teacher = 'artifacts/v2-paired-dev'
 $run = 'artifacts/warm-start-rl-replay'
+$teacher = "$run/teacher"
+
+python -B -m little_signal_shop.experiments.paired_advantage --protocol research/configs/baselines-v2.json --output $teacher
 
 python -B -m little_signal_shop.experiments.train_warm_start_rl --teacher $teacher --output "$run/development"
 python -B -m little_signal_shop.experiments.evaluate_warm_start_rl freeze --teacher $teacher --learner "$run/development" --output "$run/frozen_selection.json"
 python -B -m little_signal_shop.experiments.evaluate_warm_start_rl evaluate --selection "$run/frozen_selection.json" --output "$run/held-out"
 ```
 
-The completed local run stores its [training history](../artifacts/warm-start-rl-dev/selection.json), [locked selection](../artifacts/warm-start-rl/frozen_selection.json), [test summary](../artifacts/warm-start-rl/held-out/summary.json), and [market-level differences](../artifacts/warm-start-rl/held-out/paired_differences.csv) under `artifacts/`. See the [evaluation protocol](../contracts/evaluation-warm-start-rl.md) for the data splits and decision rule.
+The run writes the training history to `development/selection.json`, the locked selection to `frozen_selection.json`, and the summary and paired differences to `held-out/` under `$run`. See the [evaluation protocol](../contracts/evaluation-warm-start-rl.md) for the data splits and decision rule.

@@ -1,15 +1,11 @@
-# Generated artifacts
+# Experiment outputs
 
-Local output belongs here: experiment runs, checkpoints, exported episodes, plots, browser screenshots, and verification reports. Contents are ignored by Git except this README. Future scripts should create their output subdirectories as needed.
+The repository includes three small files used by [the report verification script](../scripts/verify_report.py).
 
-Suggested layout once those commands exist:
+- [ppo-markets.csv](ppo-initialization/ppo-markets.csv) stores results for 512 markets, three training seeds and two PPO policies.
+- [baseline-check.json](ppo-initialization/baseline-check.json) records the reference comparisons with the fixed policies.
+- [held-out/summary.json](ppo-initialization/held-out/summary.json) records the PPO comparison with and without supervised scores.
 
-```text
-artifacts/
-  runs/<run-id>/
-  checkpoints/<run-id>/
-  exports/<run-id>/
-  figures/<run-id>/
-```
+Git ignores new experiment outputs here. Use a fresh directory for each run. The [research guide](../research/README.md) explains how to generate DQN checkpoints, browser bundles and web runs. The [PPO guide](../docs/ppo-initialization-results.md) explains how to rebuild the policies and verify a new evaluation.
 
-Ignored does not mean backed up or published. Define a separate retention/archive procedure when research runs begin; preserve raw metrics, configuration, seeds, versions, and model identities needed to reproduce reported results. Small curated compatibility examples belong in tracked `tests/fixtures/`. Final report documents may be tracked intentionally under `docs/`.
+Keep large logs, checkpoints and screenshots local. Small deterministic test inputs belong in [tests/fixtures/](../tests/fixtures/).
