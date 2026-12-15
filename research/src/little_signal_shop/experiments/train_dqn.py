@@ -70,10 +70,14 @@ def load_training_config(path: Path, protocol: dict) -> dict:
     candidates = settings["candidates"]
     if not isinstance(candidates, list) or not 1 <= len(candidates) <= budget["dqn_configurations_max"]:
         raise ValueError("DQN candidates exceed the registered budget or are missing")
+    candidate_fields = {"id", "hidden_sizes", "learning_rate"}
     seen_ids = set()
     for candidate in candidates:
-        if not isinstance(candidate, dict) or set(candidate) != {"id", "hidden_sizes", "learning_rate"}:
-            raise ValueError("each DQN candidate needs id, hidden_sizes, and learning_rate")
+        if not isinstance(candidate, dict) or set(candidate) not in (candidate_fields, candidate_fields | {"n_step"}):
+            raise ValueError("each DQN candidate needs id, hidden_sizes, and learning_rate, with optional n_step")
+        n_step = candidate.get("n_step", 1)
+        if type(n_step) is not int or n_step < 1:
+            raise ValueError("n_step must be a positive integer")
         identifier = candidate["id"]
         if (not isinstance(identifier, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", identifier)
                 or identifier in seen_ids):
