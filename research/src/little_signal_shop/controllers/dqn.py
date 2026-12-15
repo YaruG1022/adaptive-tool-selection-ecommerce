@@ -1,7 +1,8 @@
 """CPU Deep Q-Network training and deterministic checkpoint inference."""
 
+from collections import deque
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from math import isfinite, log1p
 from pathlib import Path
 from random import Random
@@ -127,7 +128,11 @@ class DQNTrainer:
         self._optimizer = torch.optim.Adam(self.model.parameters(), lr=candidate["learning_rate"])
         self._exploration = Random(f"lss-dqn-v1:{seed}:exploration")
         self._sampling = Random(f"lss-dqn-v1:{seed}:replay")
+        self._n_step = candidate.get("n_step", 1)
+        self._bootstrap_discount = settings["gamma"] ** self._n_step
+        self._pending: deque[_Transition] = deque()
         self._replay: list[_Transition] = []
+        self._stored_count = 0
         self.decision_steps = 0
         self.optimizer_steps = 0
 
@@ -143,6 +148,28 @@ class DQNTrainer:
             raise RuntimeError("DQN emitted a nonfinite Q-value")
         return ACTION_ORDER[max(legal, key=q_values.__getitem__)]
 
+    def _store(self, transition: _Transition) -> None:
+        capacity = self.settings["replay_capacity"]
+        if len(self._replay) == capacity:
+            self._replay[self._stored_count % capacity] = transition
+        else:
+            self._replay.append(transition)
+        self._stored_count += 1
+
+    def _store_multistep(self, transition: _Transition) -> None:
+        self._pending.append(transition)
+        gamma = self.settings["gamma"]
+        while self._pending and (len(self._pending) == self._n_step or transition.terminated):
+            final = self._pending[-1]
+            self._store(replace(
+                self._pending[0],
+                reward=sum(gamma ** step * row.reward for step, row in enumerate(self._pending)),
+                next_features=final.next_features,
+                next_mask=final.next_mask,
+                terminated=final.terminated,
+            ))
+            self._pending.popleft()
+
     def learn(
         self, features: tuple[float, ...], action: Action, reward_cents: int,
         next_features: tuple[float, ...] | None, next_observation: Observation | None,
@@ -156,11 +183,10 @@ class DQNTrainer:
             (False,) * len(ACTION_ORDER) if terminated else legal_mask(next_observation),
             terminated,
         )
-        capacity = self.settings["replay_capacity"]
-        if len(self._replay) == capacity:
-            self._replay[self.decision_steps % capacity] = transition
+        if self._n_step == 1:
+            self._store(transition)
         else:
-            self._replay.append(transition)
+            self._store_multistep(transition)
         self.decision_steps += 1
         if (len(self._replay) < self.settings["learning_starts"]
                 or self.decision_steps % self.settings["train_every_steps"] != 0):
@@ -175,7 +201,7 @@ class DQNTrainer:
         terminal_batch = torch.tensor([row.terminated for row in batch], dtype=torch.bool)
 
         with torch.no_grad():
-            targets = rewards + self.settings["gamma"] * masked_bootstrap(
+            targets = rewards + self._bootstrap_discount * masked_bootstrap(
                 self._target(next_features_batch), next_masks, terminal_batch,
             )
         predicted = self.model(features_batch).gather(1, actions[:, None]).squeeze(1)

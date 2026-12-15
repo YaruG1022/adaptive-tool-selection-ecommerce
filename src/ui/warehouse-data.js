@@ -109,9 +109,10 @@
       else if (row.bottom > bounds.bottom) scroll.scrollTop += row.bottom - bounds.bottom;
     }
 
-    function render(record, dayIndex) {
+    function render(record, dayIndex, revealedCount = 0) {
       const days = record?.episode && Array.isArray(record.records) ? record.records : [];
-      if (record !== displayedRecord || days.length < rows.length) {
+      const count = Math.min(days.length, revealedCount);
+      if (record !== displayedRecord || count < rows.length) {
         displayedRecord = record;
         body.replaceChildren();
         rows = [];
@@ -121,7 +122,7 @@
         scroll.scrollTop = 0;
       }
 
-      const lastDay = days.at(-1);
+      const lastDay = days[count - 1];
       empty.hidden = Boolean(lastDay);
       summary.hidden = !lastDay;
       scroll.hidden = !lastDay;
@@ -130,9 +131,9 @@
         return;
       }
 
-      if (rows.length < days.length) {
+      if (rows.length < count) {
         const fragment = document.createDocumentFragment();
-        for (let index = rows.length; index < days.length; index++) appendDay(days[index], index, fragment);
+        for (let index = rows.length; index < count; index++) appendDay(days[index], index, fragment);
         body.append(fragment);
         if (terminal(lastDay)) textPair(netWorth.label, '期末净资产', 'Final net worth');
         else textPair(netWorth.label, '最新净资产', 'Latest net worth');

@@ -110,6 +110,40 @@ class LearnedMathTests(unittest.TestCase):
         self.assertEqual(decision.legal_actions, (Action.STOP, Action.FORECAST))
         self.assertEqual(greedy_actions(FixedScores(), [decision], config), [Action.FORECAST])
 
+    def test_multistep_replay_discounts_rewards_and_flushes_terminal_prefixes(self):
+        from little_signal_shop.controllers.dqn import DQNTrainer, observation_features
+
+        config = EnvironmentConfig(days=3)
+        start = ShopEnvironment(config).reset(generate_market(config, seed=17))
+        after_report = replace(start, legal_actions=(Action.STOP, Action.FORECAST))
+        after_forecast = replace(start, legal_actions=(Action.STOP,))
+        settings = {**read_json(DQN_CONFIG), "gamma": 0.5, "reward_scale_cents": 100}
+        candidate = {**settings["candidates"][0], "n_step": 2}
+        trainer = DQNTrainer(config, settings, candidate, seed=401)
+
+        def learn(before, action, reward, after):
+            trainer.learn(
+                observation_features(before, config), action, reward,
+                observation_features(after, config) if after is not None else None, after,
+            )
+
+        learn(start, Action.MARKET_REPORT, 100, after_report)
+        self.assertEqual(len(trainer._replay), 0)
+        learn(after_report, Action.FORECAST, 200, after_forecast)
+        window = trainer._replay[0]
+        self.assertEqual(window.reward, 2.0)
+        self.assertEqual(window.next_mask, (True, False, False))
+        self.assertEqual(window.next_features, observation_features(after_forecast, config))
+        self.assertFalse(window.terminated)
+        self.assertEqual(trainer._bootstrap_discount, 0.25)
+
+        learn(after_forecast, Action.STOP, 300, None)
+        self.assertEqual([row.reward for row in trainer._replay], [2.0, 3.5, 3.0])
+        self.assertTrue(all(row.terminated and not any(row.next_mask) for row in trainer._replay[1:]))
+        self.assertEqual(trainer.decision_steps, 3)
+        learn(start, Action.STOP, 500, start)
+        self.assertEqual(len(trainer._replay), 3)
+
     def test_training_configuration_enforces_candidate_episode_and_checkpoint_quotas(self):
         from little_signal_shop.experiments.train_dqn import load_training_config
 
@@ -128,6 +162,23 @@ class LearnedMathTests(unittest.TestCase):
                     protocol = read_json(DEFAULT_CONFIG)
                     protocol["selection"][lowered_limit] = 1
                     with self.assertRaises(ValueError):
+                        load_training_config(path, protocol)
+
+    def test_training_config_accepts_optional_positive_n_step_per_candidate(self):
+        from little_signal_shop.experiments.train_dqn import load_training_config
+
+        settings = read_json(DQN_CONFIG)
+        protocol = read_json(DEFAULT_CONFIG)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "training.json"
+            settings["candidates"][0]["n_step"] = 6
+            write_json(path, settings)
+            self.assertEqual(load_training_config(path, protocol), settings)
+            for bad in (0, -1, True, 1.5):
+                with self.subTest(n_step=bad):
+                    settings["candidates"][0]["n_step"] = bad
+                    write_json(path, settings)
+                    with self.assertRaisesRegex(ValueError, "n_step must be a positive integer"):
                         load_training_config(path, protocol)
 
 

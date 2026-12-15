@@ -2,6 +2,19 @@
 
 The first research environment simulates one product over 90 days using two paid tools and a fixed replenishment policy. It runs on Python 3.10 or newer with the standard library. See [environment v1](../contracts/environment-v1.md) for the exact clock, market generator, ledger, and record format.
 
+## Verify the final report and run follow-up experiments
+
+Run `python -B scripts/verify_report.py` from the repository root with Python 3.10+. The check regenerates the three fixed baselines and uses the saved PPO results to verify Table 5 and two paired comparisons. It needs only the standard library. To train any of the learned policies, install PyTorch with `python -m pip install -r research/requirements-dqn.txt`.
+
+| Study | Test market IDs | Commands and results |
+| --- | --- | --- |
+| DQN versus the threshold rule | 3001–3064 | [Baseline comparison](#run-the-baseline-comparison), [DQN](#train-and-evaluate-the-dqn) and [sensitivity tests](../docs/held-out-v1-results.md) |
+| Supervised policy trained on paired simulations | 50001–50512 | [One-step and six-step DQN, positive control and supervised training](../docs/held-out-v2-results.md#reproduce-the-follow-up) |
+| PPO with a frozen supervised policy versus the same policy alone | 70001–70512 | [Supervised training and PPO adjustments](../docs/warm-start-rl-results.md#reproduce-the-experiment) |
+| PPO from scratch versus fixed rules, and PPO with versus without supervised scores | 80001–80512 | [Report verification and full PPO training](../docs/ppo-initialization-results.md) |
+
+The web server trains and runs DQN. Use the command line for the supervised and PPO experiments. The standalone JavaScript demonstration runs its own simulation.
+
 ## Run the web research app
 
 Use a Python environment with the PyTorch dependency installed. From the repository root, run:
@@ -11,9 +24,9 @@ $env:PYTHONPATH = (Resolve-Path 'research/src').Path
 python -B -m little_signal_shop.web
 ```
 
-On a POSIX shell, run `PYTHONPATH=research/src python3 -B -m little_signal_shop.web`. Open [the local app](http://127.0.0.1:8000) and use Research Lab to start training. The server runs the existing baseline, training, held-out evaluation, and browser export workflow. The progress panel plays recorded training metrics and marks checkpoint validation results. Download the completed research bundle or open it for Warehouse playback.
+On a POSIX shell, run `PYTHONPATH=research/src python3 -B -m little_signal_shop.web`. Open [the local app](http://127.0.0.1:8000) and select **Train and evaluate** in Research Lab. Expand **Hyperparameters & seed config** to inspect the preset or saved settings. Under **Training curves & episode data**, choose **Data** to see completed episodes append as the model trains, or **Chart** to inspect and replay training metrics and checkpoint validation scores. Download the completed research bundle or open individual results for Warehouse playback.
 
-For a live run, enter a market seed in Warehouse and use a saved trained model. Each simulated day is saved as it completes, and completed runs can be reopened from Warehouse. Live runs are separate from the matched held-out evaluation. The server defaults to `artifacts/web-runs/` for new outputs and can use the local `artifacts/phase4-dqn/` archive for inference. Use `--help` to see how to override the address, port, worker count, and archive paths.
+For a live run, expand **Run live inference** in Warehouse, enter a market seed and select **Run agent**. Train a DQN first if no checkpoint archive is available. Each simulated day is saved as it completes, and completed runs can be reopened from **Switch operating records**. Live runs are separate from the matched held-out evaluation. The server defaults to `artifacts/web-runs/` for new outputs and can use the local `artifacts/phase4-dqn/` archive for inference. Use `--help` to see how to override the address, port, worker count, and archive paths.
 
 ## Run the checks
 
@@ -93,7 +106,7 @@ $env:PYTHONPATH = (Resolve-Path 'research/src').Path
 python -B -m little_signal_shop.experiments.export_browser --run artifacts/phase5-held-out --training artifacts/phase4-dqn --output artifacts/phase6-research-v1.json
 ```
 
-Open root `index.html`, choose **Research Lab**, and select the exported JSON under **Import research records**. The imported table includes one replay button per policy. Use the **Record source** menu in Business Replay to switch markets or learning seeds. Research input stays in browser memory until reload. The exporter accepts validation or held-out runs, and `--training` attaches validation-at-checkpoint history to the matching held-out run. See the [bundle contract](../contracts/browser-bundle-v1.md).
+Open root `index.html`, choose **Research Lab**, and select the exported JSON under **Import evaluation / research records (JSON)**. The imported table includes one replay button per policy. Use **Switch operating records** in Warehouse to browse saved runs. Research input stays in browser memory until reload. The exporter accepts validation or held-out runs, and `--training` attaches validation-at-checkpoint history to the matching held-out run. See the [bundle contract](../contracts/browser-bundle-v1.md).
 
 ## Package layout
 
@@ -103,8 +116,8 @@ research/
   src/little_signal_shop/
     environment/                    World transitions, accounting, information tools, observations, rewards
     policies/                       The fixed operational business policy
-    controllers/                    Three fixed baselines and the DQN controller
-    experiments/                    Comparison, training, held-out evaluation, and browser export
+    controllers/                    Fixed baselines, DQN and policies with optional supervised scores
+    experiments/                    DQN, paired-advantage and PPO experiments, evaluation and browser export
 ```
 
 The environment owns hidden market state. The controller receives only decision-time observations, and every controller uses the same replenishment rule.

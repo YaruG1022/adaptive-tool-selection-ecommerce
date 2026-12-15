@@ -33,6 +33,11 @@ from .experiments.protocol import DEFAULT_CONFIG, load_protocol
 
 ROOT = Path(__file__).resolve().parents[3]
 TRAINING_CONFIG = DEFAULT_CONFIG.with_name("dqn-v1.json")
+TRAINING_PARAMETERS = (
+    "version", "episodes", "checkpoint_episodes", "gamma", "batch_size", "replay_capacity",
+    "learning_starts", "train_every_steps", "target_update_steps", "epsilon_start", "epsilon_end",
+    "epsilon_decay_episodes", "reward_scale_cents", "gradient_clip_norm",
+)
 BUNDLE = "browser-bundle.json"
 ACTIVE = {"queued", "running"}
 LOG = logging.getLogger(__name__)
@@ -159,6 +164,36 @@ class RunManager:
     def get(self, ident: str) -> dict:
         with self.lock:
             return self._get(ident).copy()
+
+    def training_configuration(self, ident: str | None = None) -> dict:
+        if ident is None:
+            settings_path, protocol_path = self.training_config, self.protocol
+        else:
+            run = self.get(ident)
+            if run["kind"] != "training":
+                raise RequestError(HTTPStatus.NOT_FOUND, "This run has no training configuration.")
+            snapshot = self.root / ident / "training"
+            settings_path = snapshot / "training_config.json"
+            protocol_path = snapshot / "protocol.json"
+
+        try:
+            settings = _read_json(settings_path)
+            protocol, _ = load_protocol(protocol_path)
+            training = {name: settings[name] for name in TRAINING_PARAMETERS}
+            training["candidates"] = [
+                {name: candidate[name] for name in ("id", "hidden_sizes", "learning_rate")}
+                for candidate in settings["candidates"]
+            ]
+            response = {
+                "training": training,
+                "seeds": protocol["seeds"],
+                "protocol_version": protocol["protocol_version"],
+            }
+            json.dumps(response, allow_nan=False)
+            return response
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            status = HTTPStatus.SERVICE_UNAVAILABLE if ident is None else HTTPStatus.NOT_FOUND
+            raise RequestError(status, "The training configuration is not available.") from error
 
     def _training_source(self, requested: str | None = None) -> tuple[str, Path] | None:
         ordered = sorted(self.runs.values(), key=lambda run: run["created_at"], reverse=True)
@@ -341,7 +376,7 @@ class RunManager:
         self.executor.shutdown()
 
 
-RUN_PATH = re.compile(r"/api/runs/([a-f0-9]{32})(?:/(events|bundle))?")
+RUN_PATH = re.compile(r"/api/runs/([a-f0-9]{32})(?:/(events|bundle|configuration))?")
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -404,6 +439,9 @@ class AppHandler(BaseHTTPRequestHandler):
         if location.path == "/api/runs":
             self._json(HTTPStatus.OK, self.server.runs.list())
             return
+        if location.path == "/api/runs/training-configuration":
+            self._json(HTTPStatus.OK, self.server.runs.training_configuration())
+            return
         match = RUN_PATH.fullmatch(location.path)
         if match:
             ident, resource = match.groups()
@@ -417,6 +455,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json(HTTPStatus.OK, self.server.runs.events(ident, after))
             elif resource == "bundle":
                 self._file(self.server.runs.bundle_path(ident), "application/json", attachment=True)
+            elif resource == "configuration":
+                self._json(HTTPStatus.OK, self.server.runs.training_configuration(ident))
             else:
                 self._json(HTTPStatus.OK, self.server.runs.get(ident))
             return

@@ -1,28 +1,87 @@
-# 电子商务智能体的自适应工具选择（Adaptive Tool Selection for E-Commerce Agents）
+# 电子商务智能体的自适应工具选择
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [验证实验结果](#验证实验结果) · [运行应用](#运行应用) · [实验指南](research/README.md)
 
-本项目研究自主电子商务智能体（autonomous e-commerce agent）在存在不确定性和成本时，应何时获取信息、选择哪一种工具，以及何时停止调查。
+**Little Signal Shop（小信号商店）** 模拟一家商店连续 90 天的经营。每天订货前，智能体可以花钱购买更准确的需求估计。每花 1 美元买信息，能用来进货的现金就少 1 美元。智能体学习**什么时候买信息、买哪一种、什么时候停止**。所有策略都按同一套规则计算订货量。
 
-Little Signal Shop（小信号商店）提供可独立运行的浏览器原型（browser prototype），包含仓库动画、研究台和只读经营回放（read-only business replay）。配套的 Python 环境用于训练和评估工具选择策略（tool-selection policies）。
+在最终实验的 512 个模拟测试市场上，**从零训练的 PPO 让商店的期末净资产比不确定性阈值策略平均多出 194.72 美元（+7.78%）**。每个市场平均少花 117.13 美元购买信息，同时多卖出 20.16 件商品。
 
-**当前进度。** 第 0–6 阶段已完成，涵盖原型保留、策略训练与评估，以及将研究归档（research archive）接入研究台和经营回放。 [实施计划](docs/implementation-plan.md#phase-overview)
+## 一份预测怎样赚回成本
 
-**首轮评估。** 三种基线策略（baseline policies）和五个选定的深度 Q 网络（Deep Q-Network, DQN）检查点（checkpoints）在 64 个合成留出市场（synthetic held-out markets）上共完成了 512 个回合。DQN 策略在对应的 320 个回合中均未调用工具。其平均期末净资产（mean final net worth）比不确定性阈值策略（uncertainty-threshold policy）低 47.23 美元，差值的 95% 配对自助法置信区间（paired bootstrap confidence interval）为 −68.63 至 −26.36 美元。 [留出评估报告（held-out evaluation report）](docs/held-out-v1-results.md)
+[两天的测试用例](tests/fixtures/worked-example-v1.json)从 100 美元现金和 5 件库存开始。今天无人购买。免费估计显示明天能卖出 5 件，实际需求却是 8 件。
 
-## 研究方向（Research direction）
+```mermaid
+flowchart LR
+    A["现有库存 5 件"] --> B["免费估计为 5 件"]
+    A --> C["花 2 美元购买预测，结果为 8 件"]
+    B --> D["不进货，卖出 5 件"]
+    C --> E["进货 3 件，卖出 8 件"]
+    D --> F["期末净资产 145 美元"]
+    E --> G["期末净资产 155 美元"]
+    classDef gain fill:#dcfce7,stroke:#15803d,color:#14532d
+    class G gain
+```
 
-研究暂定题目为 *RL-Guided Adaptive Tool Selection for Long-Horizon Autonomous E-Commerce Agents*，属于 CPTS 580 的 Topic B: New Application。首轮实验采用强化学习（reinforcement learning, RL）训练工具选择策略。
+商品进价 5 美元，售价 9 美元。多卖 3 件能多赚 12 美元，**扣掉 2 美元预测费，净增 10 美元**。如果现金不足，即使预测准确，商店也可能无法多进货，白白付出 2 美元。
 
-首轮实验（initial experiment）在 Python 中运行，只模拟一种商品、固定售价和 90 天经营期。控制器（controller）在当日市场快报（same-day market report）、次日需求预测（next-day demand forecast）和停止调查之间选择。各方法共用固定补货规则（fixed replenishment rule）。评估使用匹配的市场条件、多个训练随机种子（training seeds）、留出市场（held-out markets）和配对置信区间（paired confidence intervals）。
+## 智能体如何做决定
 
-项目总计划记录了决策时钟（decision clock）和结算算例（worked example）。 [项目总计划](FINAL_PROJECT_PLAN.md)
+[Python 实验](contracts/environment-v1.md)只模拟一种商品。第 1 至 89 天，每天早上 9 点，智能体能看到现金、库存和两份免费估计。两种付费工具每天各能使用一次，先后顺序不限。商店必须付得起费用，并能在 10 点 30 分前拿到结果，恰好在截止时刻收到也有效。
 
-## 运行原型（Run the prototype）
+```mermaid
+flowchart TD
+    A["09:00 收货，获取免费估计"] --> B{"选择可用动作"}
+    B -->|MARKET_REPORT| C["今日需求估计 · 1 美元 · 30 分钟"]
+    B -->|FORECAST| D["明日需求估计 · 2 美元 · 60 分钟"]
+    C --> E["更新现金、时间和需求估计"]
+    D --> E
+    E --> B
+    B -->|STOP| F["按补货规则预付明天的货款"]
+    F --> G["用现有库存满足今天的需求"]
+    classDef paid fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef trade fill:#dcfce7,stroke:#15803d,color:#14532d
+    class C,D paid
+    class F,G trade
+```
 
-下载或克隆（clone）这个公开仓库（public repository），保留目录结构，再用 Edge、Chrome 或 Firefox 打开根目录中的 `index.html`。仓库小剧场和内置演示可直接从本地运行，无需构建（build）。
+`STOP` 表示当天不再购买信息。订购的商品次日到货。第 90 天只收货、销售和结算。每一步的奖励等于净资产的变化，期末剩余库存按每件 3 美元计价。
 
-要从网页训练模型或运行实时推理（live inference），在仓库根目录用 PowerShell 安装 Python 依赖（dependencies）并启动本地服务。
+## 实验结果
+
+阈值策略先估计一份信息可能让订货量改变多少，再判断潜在毛利能否覆盖工具费。下表列出各策略**每个市场经营 90 天后的平均净资产**，金额均为美元。每一行中的两种策略面对相同的需求和可获取的信息。
+
+| 实验 | 测试市场数 | 学习策略 | 对照策略 | 平均差值 | 配对 95% 置信区间 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [深度 Q 网络（DQN）](docs/held-out-v1-results.md) | 64 | 2,503.09 | 阈值策略 2,550.33 | **−47.23** | −68.63 至 −26.36 |
+| [从零训练的近端策略优化（PPO）](docs/ppo-initialization-results.md) | 512 | 2,697.40 | 阈值策略 2,502.68 | **+194.72** | 190.70 至 198.73 |
+
+5 个 DQN 模型在 320 个测试回合中每次都选择 `STOP`，因缺货少赚的钱超过了省下的工具费。PPO 平均每个市场调用付费工具 86.32 次，阈值策略为 163.06 次。两次实验的测试市场和训练预算不同，因此无法单凭两行结果判断更换算法本身带来了多少提升。
+
+### 后续实验
+
+以下每项比较各用 512 个市场。前两项各自使用独立的测试集，最后一项沿用上表的 PPO 测试市场。
+
+- [对同一市场模拟不同决策，训练监督学习模型](docs/held-out-v2-results.md)，比阈值策略平均多赚 **209.29 美元**。这项实验还测试了单步和六步 DQN 更新。
+- [在监督学习模型上加入强化学习](docs/warm-start-rl-results.md)，比保持原模型不变平均多赚 **2.27 美元**。
+- [在 PPO 中保留监督模型给出的动作分数](docs/ppo-initialization-results.md#how-the-supervised-starting-policy-affected-ppo)，在相同的三个训练种子下，比从零训练的 PPO 平均多赚 **14.07 美元**。
+
+## 验证实验结果
+
+在仓库根目录运行以下命令。只需 Python 3.10 或更高版本的标准库。
+
+```sh
+python -B scripts/verify_report.py
+```
+
+[验证脚本](scripts/verify_report.py)会重新生成 512 个市场，重跑三种固定策略，并读取[已保存的 3,072 个 PPO 回合结果](artifacts/ppo-initialization/ppo-markets.csv)，核对 CPTS 580 报告的表 5 和两个配对置信区间。无需重新训练。验证成功时，最后一行会显示 `Table 5 and both paired comparisons verified.`
+
+如需重新训练，请参阅 [DQN 实验步骤](research/README.md#run-the-baseline-comparison)或 [PPO 复现指南](docs/ppo-initialization-results.md#rebuild-the-policies-from-training-data)。原实验使用 Python 3.12.4 和 CPU 版 PyTorch 2.8.0。
+
+## 运行应用
+
+**浏览器演示。** 保留仓库目录结构，用 Edge、Chrome 或 Firefox 打开 `index.html`。可以在「仓库小剧场」手动试玩，也可以在「研究台」运行内置对比。浏览器演示使用独立的 JavaScript 模拟，报告中的数据来自 Python 实验。顶部按钮可以切换中英文。
+
+**训练和回放 DQN。** 在仓库根目录用 PowerShell 运行以下命令。其他终端的启动方法见[本地服务指南](research/README.md#run-the-web-research-app)。
 
 ```powershell
 python -m pip install -r research/requirements-dqn.txt
@@ -30,66 +89,20 @@ $env:PYTHONPATH = (Resolve-Path 'research/src').Path
 python -B -m little_signal_shop.web
 ```
 
-打开[本地网页](http://127.0.0.1:8000)。仓库小剧场可以发起从零训练、打开已完成的评估，或输入市场随机种子（market seed）让训练好的模型现场经营 90 天。切换**动画视图（Animation）**与**数据视图（Data）**可查看同一条记录和同一天。数据视图（data view）提供累计工具费、缺货件数、最新或期末净资产以及逐日表格。研究台提供详细的训练曲线、回放、历史和下载。网页发起的运行会保存到 `artifacts/web-runs/`。实时推理可使用已完成的训练结果或本地第 4 阶段归档。 [网页服务与研究环境](research/README.md#run-the-web-research-app)
+1. 打开[本地应用](http://127.0.0.1:8000)，在「研究台」选择「开始训练并评估」。可以查看训练曲线、逐回合数据和已保存的配置，也可以下载评估记录。
+2. 在「仓库小剧场」点击「观看智能体决策」，回放已保存的评估。切换「动画视图」和「数据视图」时，选中的日期会保留，便于对照工具费、缺货件数和净资产。
+3. 要在新市场经营 90 天，展开「新市场实时推理」，输入市场随机种子，再点击「启动实时推理」。此功能需要已完成的 DQN 训练任务或本地第 4 阶段的模型归档。PPO 实验通过命令行运行。
 
-在动画视图中，点击一次**观看智能体决策（Watch agent decisions）**，就会从第 1 天连续播到第 90 天。要检查特定日期，可用播放器中的日期选择框。
+本地服务把运行记录保存在 `artifacts/web-runs/`。刷新网页会重置手动试玩、内置演示和手动导入的记录。要回放历史实验，请先[导出浏览器数据包](research/README.md#export-research-records-for-the-browser)，再到研究台打开「导入评估 / 研究记录（JSON）」。完整运行记录和模型权重不随仓库发布。
 
-界面默认使用英文。顶部的 `中文` / `English` 按钮可切换语言，并保留当前页面、商店状态、实验设置、所选记录及播放状态。刷新后会重新开始一个英文会话（session）。
+## 项目文件
 
-Lucide 1.17.0 图标（icons）通过固定版本的 unpkg 地址加载。如果该资源不可用，图标可能缺失，经营逻辑和操作控件仍可运行。
-
-若已有归档文件，在**研究台（Research Lab） → 导入研究记录（Import research records）**选择 `artifacts/phase6-research-v1.json`，即可查看留出评估（held-out evaluation）结果。可通过结果表中的回放按钮打开单条经营记录。
-
-Git 忽略生成的实验产物、检查点（checkpoints）和浏览器导入文件。从新副本复现时，先运行基线比较（baseline comparison），再训练并评估深度 Q 网络（Deep Q-Network, DQN），最后导出供浏览器导入的文件。 [复现实验](research/README.md#run-the-baseline-comparison) · [导出浏览器导入文件](research/README.md#export-research-records-for-the-browser)
-
-## 已实现功能（Implemented features）
-
-| 页面 | 当前功能 |
+| 路径 | 内容 |
 | --- | --- |
-| 仓库小剧场（Warehouse） | 手动经营、发起训练，用仓库动画或逐日数据表查看已保存的评估和实时推理记录 |
-| 研究台（Research Lab） | 通过本地服务训练并评估新模型、查看进度、回放训练及下载结果，也可导入归档或运行内置对比 |
-| 经营回放（Business Replay） | 播放手动经营、浏览器演示、正式评估或实时推理的决策和账目，查看工具调用、销量、结算与事后需求 |
+| [research/src/little_signal_shop/](research/src/little_signal_shop/) | 仿真环境、补货规则、控制器、实验和本地服务 |
+| [research/configs/](research/configs/) 和 [contracts/](contracts/) | 市场划分、超参数、决策时间和评估规则 |
+| [src/](src/) 和 [app.js](app.js) | 浏览器演示、仓库回放、训练界面和 JSON 校验 |
+| [tests/](tests/README.md) | Python、Node.js 和浏览器测试 |
+| [项目计划](FINAL_PROJECT_PLAN.md)和[实施记录](docs/implementation-plan.md) | CPTS 580 最初的研究计划及各阶段实现 |
 
-播放支持暂停、变速、跳过和减少动态效果（reduced motion）。实验暂停独立于仓库播放。手动商店从第 28 天开始，研究演示回合（episodes）覆盖第 1 至第 90 天。
-
-手动经营、浏览器演示和手动导入的归档保存在浏览器内存（browser memory）中，刷新即重置。本地服务执行的训练和实时推理会保存到磁盘。退货、促销与更完整的会计模型（accounting model）仍属后续工作。浏览器示范采用独立的期末库存折价（ending inventory discount）设定。
-
-## 实施阶段（Implementation phases）
-
-0. 保留原有浏览器原型（browser prototype），验证主要交互。
-1. 记录环境中决策、会计、奖励、随机性及回合记录（episode records）的规则。
-2. 完成无界面 Python 环境（headless Python environment），并通过确定性测试样例（deterministic fixtures）核对结果。
-3. 在 24 个验证市场（validation markets）上比较三种基线策略（baseline policies），随后冻结评估方案（evaluation protocol）。
-4. 使用两种配置训练深度 Q 网络（Deep Q-Network, DQN）工具选择控制器（controller），每种配置使用五个训练随机种子（training seeds）。
-5. 在 64 个留出市场（held-out markets）上完成评估，报告配对比较（paired comparison）、六种敏感性分析（sensitivity analysis）情景及局限。
-6. 实现研究归档导入、评估与验证图表，以及原始经营记录回放。
-
-详见[基线结果](docs/baseline-v1-results.md)、[训练与选型](docs/dqn-v1-training.md)和 [Python 运行与测试说明](research/README.md)。
-
-## 仓库结构（Repository structure）
-
-```text
-index.html / styles.css / i18n.js / app.js   当前浏览器原型
-FINAL_PROJECT_PLAN.md                       约定的研究方向
-docs/implementation-plan.md                  实施阶段和验收标准
-contracts/                                  研究环境与回合记录规范
-src/                                        研究记录校验与浏览器展示
-research/configs/                           冻结版环境设置与随机种子划分
-research/src/little_signal_shop/             Python 研究环境、实验与浏览器导出
-tests/                                      Python、JavaScript 与浏览器验证
-scripts/                                    预留项目命令
-artifacts/                                  忽略生成产物，保留目录说明
-CODEX_SETUP_INSTRUCTIONS.md                  原始本地与 GitHub 设置说明
-```
-
-研究环境和固定基线策略使用 Python 标准库（standard library）。深度 Q 网络（Deep Q-Network, DQN）的训练、评估和相关测试使用 [PyTorch 依赖（dependency）](research/requirements-dqn.txt)。
-
-## 验证与限制（Verification and limitations）
-
-本地验证通过了 39 项 Python 测试、5 项 JavaScript 测试和 Chromium 集成测试（integration tests）。浏览器验证覆盖归档导入、双语回放、手动商店状态保留，以及网页发起训练、下载评估、仓库播放和保存 90 天实时运行。 [测试说明](tests/README.md)
-
-实验结果适用于采用固定售价和补货规则（replenishment rule）的单商品仿真（single-product simulation）。 [适用范围与复现说明](docs/held-out-v1-results.md#limits-and-reproduction)
-
-## 许可证（License）
-
-项目尚未选择许可证（license）。所有者应在按开源许可证（open-source license）分发项目之前明确授权条款。
+本项目尚未选择许可证。

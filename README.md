@@ -1,28 +1,87 @@
 # Adaptive Tool Selection for E-Commerce Agents
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Verify the results](#verify-the-results) · [Run the app](#run-the-app) · [Experiment guide](research/README.md)
 
-A research project studying when an autonomous e-commerce agent should acquire information, which tool it should use, and when it should stop investigating under uncertainty and cost.
+**Little Signal Shop** is a 90-day retail simulation. An agent can pay for better demand estimates before the shop orders stock. Every dollar spent on information leaves one less dollar for inventory. The agent learns **which estimates to buy and when to stop**. All policies use the same rule to decide how many units to order.
 
-Little Signal Shop includes a standalone browser prototype with an animated warehouse, Research Lab, and read-only Business Replay, alongside a Python environment for training and evaluating tool-selection policies.
+In the final experiment, **PPO trained from scratch increased average final net worth by $194.72 per market (+7.78%)** over the uncertainty-threshold rule. It spent $117.13 less on information and sold 20.16 more units per market across 512 simulated test markets.
 
-**Status.** Phases 0–6 are complete, from preserving the browser prototype through evaluating the trained policies and integrating the archived results into Research Lab and Business Replay. [Implementation plan](docs/implementation-plan.md#phase-overview)
+## How a forecast can pay for itself
 
-**First evaluation.** The evaluation covered 512 episodes across 64 synthetic held-out markets, using three baseline policies and five selected Deep Q-Network (DQN) checkpoints. The DQN policies made zero tool calls across their 320 episodes. Their mean final net worth was $47.23 lower than the uncertainty-threshold baseline, with a 95% paired bootstrap interval of −$68.63 to −$26.36 for DQN minus baseline. [Held-out evaluation report](docs/held-out-v1-results.md)
+The [two-day test case](tests/fixtures/worked-example-v1.json) starts with $100 and five units. Nobody buys today. The free estimate predicts five sales tomorrow, but eight customers will arrive.
 
-## Research direction
+```mermaid
+flowchart LR
+    A["5 units in stock"] --> B["Use free estimate of 5"]
+    A --> C["Pay $2 for a forecast of 8"]
+    B --> D["Order 0, sell 5"]
+    C --> E["Order 3, sell 8"]
+    D --> F["Finish with $145"]
+    E --> G["Finish with $155"]
+    classDef gain fill:#dcfce7,stroke:#15803d,color:#14532d
+    class G gain
+```
 
-The working research title is *RL-Guided Adaptive Tool Selection for Long-Horizon Autonomous E-Commerce Agents* (CPTS 580, Topic B: New Application).
+Each extra sale earns $4 after the $5 purchase cost. Three extra sales earn $12, leaving **$10 after the forecast fee**. If the shop lacks the cash to change the order, the same forecast can cost $2 without generating a single extra sale.
 
-The first experiment runs in Python with one product, a fixed selling price, and a 90-day horizon. The controller chooses between a same-day market report, a next-day demand forecast, and stopping. All compared methods use the same replenishment rule. The evaluation uses matched markets, multiple training seeds, held-out markets, and paired confidence intervals.
+## How the agent decides
 
-The project plan documents the decision clock and a worked example. [Project plan](FINAL_PROJECT_PLAN.md)
+In the [Python experiment](contracts/environment-v1.md), the shop sells one product for $9 per unit. On days 1–89 the agent sees cash, stock and two free estimates at 09:00. It can buy each tool once, in either order, if it can pay the fee and receive the result by 10:30.
 
-## Run the prototype
+```mermaid
+flowchart TD
+    A["09:00 · Receive stock and free estimates"] --> B{"Choose a legal action"}
+    B -->|MARKET_REPORT| C["Estimate for today · $1 · 30 min"]
+    B -->|FORECAST| D["Estimate for tomorrow · $2 · 60 min"]
+    C --> E["Update cash, time and estimates"]
+    D --> E
+    E --> B
+    B -->|STOP| F["Prepay tomorrow's order"]
+    F --> G["Serve today's customers from stock"]
+    classDef paid fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef trade fill:#dcfce7,stroke:#15803d,color:#14532d
+    class C,D paid
+    class F,G trade
+```
 
-Download or clone this public repository and open `index.html` in Edge, Chrome, or Firefox. Keep the directory structure intact. The warehouse and built-in demonstration run directly from disk without a build step.
+`STOP` ends the information search for that day. The shop receives the order the next morning. Day 90 has only the final delivery, sales and settlement. Each step rewards the change in net worth. Unsold units are worth $3 each at the end.
 
-For web training and live model runs, install the Python research dependency and start the local server from the repository root in PowerShell.
+## Results
+
+The threshold rule estimates how much a tool might change the order and buys it when the estimated margin exceeds the fee. The table shows **mean final net worth per 90-day market**. Each difference compares policies on identical demand and signals **within that row**.
+
+| Experiment | Test markets | Learned policy | Comparison policy | Mean difference | Paired 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Deep Q-Network (DQN)](docs/held-out-v1-results.md) | 64 | $2,503.09 | Threshold $2,550.33 | **−$47.23** | −$68.63 to −$26.36 |
+| [Proximal Policy Optimization (PPO) from scratch](docs/ppo-initialization-results.md) | 512 | $2,697.40 | Threshold $2,502.68 | **+$194.72** | $190.70 to $198.73 |
+
+All five DQN checkpoints chose `STOP` at every decision in 320 test episodes. Lost sales outweighed the saved fees. PPO averaged 86.32 paid calls per market versus 163.06 for the threshold rule. The two studies used different test markets and training budgets, so their results cannot isolate the effect of switching algorithms.
+
+### Follow-up experiments
+
+Each comparison below uses 512 markets. The first two use separate test sets. The last reuses the PPO markets above.
+
+- [Learning from paired simulations](docs/held-out-v2-results.md) improved net worth by **$209.29** over the threshold rule. The study also tests one-step and six-step DQN updates.
+- [Adding reinforcement learning to the supervised policy](docs/warm-start-rl-results.md) gained **$2.27** over the same frozen policy.
+- [Keeping supervised scores in PPO](docs/ppo-initialization-results.md#how-the-supervised-starting-policy-affected-ppo) gained **$14.07** over PPO from scratch with the same three training seeds.
+
+## Verify the results
+
+From the repository root, run this check with Python 3.10+ and the standard library.
+
+```sh
+python -B scripts/verify_report.py
+```
+
+The [script](scripts/verify_report.py) regenerates the 512 markets, reruns three fixed rules and reads [3,072 saved PPO outcomes](artifacts/ppo-initialization/ppo-markets.csv). It checks Table 5 of the CPTS 580 report and both paired confidence intervals without retraining. A successful run ends with `Table 5 and both paired comparisons verified.`
+
+To train the policies yourself, follow the [DQN instructions](research/README.md#run-the-baseline-comparison) or the [PPO reproduction guide](docs/ppo-initialization-results.md#rebuild-the-policies-from-training-data). The experiments used Python 3.12.4 and CPU PyTorch 2.8.0.
+
+## Run the app
+
+**Browser demo.** Open `index.html` in Edge, Chrome or Firefox with the repository folders intact. Try manual play in **Warehouse** or run the built-in comparison in **Research Lab**. This JavaScript demo uses its own simulation. The reported results come from Python. Switch between English and Chinese in the header.
+
+**Train and replay a DQN.** From the repository root in PowerShell, run the following commands. For other shells see the [server guide](research/README.md#run-the-web-research-app).
 
 ```powershell
 python -m pip install -r research/requirements-dqn.txt
@@ -30,66 +89,20 @@ $env:PYTHONPATH = (Resolve-Path 'research/src').Path
 python -B -m little_signal_shop.web
 ```
 
-Open [the local app](http://127.0.0.1:8000). Warehouse can start training, open a completed evaluation, or run a trained model for 90 days with a market seed. Choose **Animation** or **Data** to see the same operating record and selected day. The data view shows the total fees, unfilled units, and latest or final net worth alongside a daily table. Research Lab has detailed training charts, playback, history, and downloads. Web runs are saved under `artifacts/web-runs/`. Live runs use a completed training run or the local Phase 4 archive. [Web server and research setup](research/README.md#run-the-web-research-app)
+1. Open [the local app](http://127.0.0.1:8000). In **Research Lab**, choose **Train and evaluate**. Inspect the training curves, per-episode data and saved configuration, or download the evaluation JSON.
+2. In **Warehouse**, select **Watch agent decisions** to replay a saved evaluation. Switch between **Animation** and **Data** on the same day to check fees, unfilled demand and net worth.
+3. For a fresh 90-day run, expand **Run live inference**, enter a market seed and choose **Run agent**. This requires a completed DQN training run or a local Phase 4 checkpoint archive. PPO runs from the command line.
 
-In Animation view, **Watch agent decisions** plays the saved record from day 1 through day 90 in one click. Use the player's date selector to inspect a specific day.
+The server saves runs in `artifacts/web-runs/`. Manual play, demo state and imported records reset on reload. To inspect a previous experiment, [export a browser bundle](research/README.md#export-research-records-for-the-browser) and open **Import evaluation / research records (JSON)** in Research Lab. Full runs and model weights are excluded from Git.
 
-The interface starts in English. The header's `中文` / `English` button switches languages without resetting the current screen, store, experiment settings, selected record, or playback. Reloading starts a fresh English session.
+## Project files
 
-Lucide 1.17.0 icons load from a pinned unpkg URL. If the resource is unavailable, icons may be absent; business logic and controls still run.
-
-To view the held-out evaluation, open **Research Lab → Import research records** and select `artifacts/phase6-research-v1.json` if you already have the archive. Use the replay buttons in the results table to open individual records in Business Replay.
-
-Generated runs, checkpoints, and browser bundles are ignored by Git. In a fresh checkout, run the baseline comparison, train and evaluate the DQN, then export a bundle for import. [Reproduce the experiments](research/README.md#run-the-baseline-comparison) · [Export the browser bundle](research/README.md#export-research-records-for-the-browser)
-
-## What works today
-
-| Screen | Implemented behavior |
+| Path | Contents |
 | --- | --- |
-| Warehouse | Operate the manual shop, start training, or review saved and live agent runs with the warehouse animation or a daily data table |
-| Research Lab | Train and evaluate a fresh model through the local server, follow or replay training progress, download results, import archives, and run the built-in browser comparison |
-| Business Replay | Play recorded decisions and receipts from the manual shop, browser demonstration, formal evaluation, or a live model run. Inspect tool calls, sales, settlement, and post-hoc demand |
+| [research/src/little_signal_shop/](research/src/little_signal_shop/) | Environment, replenishment rule, controllers, experiments and web server |
+| [research/configs/](research/configs/) and [contracts/](contracts/) | Market splits, hyperparameters, decision timing and evaluation protocols |
+| [src/](src/) and [app.js](app.js) | Browser demo, warehouse playback, training views and JSON validation |
+| [tests/](tests/README.md) | Python, Node.js and browser checks |
+| [Project plan](FINAL_PROJECT_PLAN.md) and [implementation history](docs/implementation-plan.md) | Original CPTS 580 proposal and development phases |
 
-Playback supports pause, speed changes, skipping, and reduced motion. Experiment pause is independent of warehouse playback. The manual store starts on day 28; research demonstration episodes run from day 1 through day 90.
-
-The manual shop, browser demonstration, and locally imported records stay in browser memory and reset on refresh. Server-side training and live model runs are saved on disk. Returns, promotions, and broader accounting remain future work. The browser demonstration applies its own ending inventory discount.
-
-## Implementation phases
-
-0. Preserved the original browser prototype and verified its core interactions.
-1. Documented the environment rules for decisions, accounting, rewards, randomness, and episode records.
-2. Built the headless Python environment and verified it against deterministic fixtures.
-3. Compared three baseline policies on 24 validation markets and froze the evaluation protocol.
-4. Trained the DQN tool-selection controller with two configurations and five training seeds per configuration.
-5. Evaluated on 64 held-out markets and reported the paired comparison, six sensitivity scenarios, and limitations.
-6. Added archive import, evaluation and validation charts, and Business Replay of recorded episodes.
-
-See the [baseline results](docs/baseline-v1-results.md), [training and selection](docs/dqn-v1-training.md), and [Python run and test guide](research/README.md).
-
-## Repository structure
-
-```text
-index.html / styles.css / i18n.js / app.js   Active browser prototype
-FINAL_PROJECT_PLAN.md                       Agreed research direction
-docs/implementation-plan.md                  Implementation phases and acceptance criteria
-contracts/                                  Research environment and episode record specifications
-src/                                        Research import validation and presentation
-research/configs/                           Frozen environment settings and seed splits
-research/src/little_signal_shop/             Python environment, experiments, and browser export
-tests/                                      Python, JavaScript, and browser checks
-scripts/                                    Reserved project commands
-artifacts/                                  Ignored generated output; README remains tracked
-CODEX_SETUP_INSTRUCTIONS.md                  Historical local/GitHub setup instructions
-```
-
-The environment and fixed baselines use the Python standard library. DQN training, evaluation, and their tests use the dependency in [requirements-dqn.txt](research/requirements-dqn.txt).
-
-## Verification and limitations
-
-Local verification passed 39 Python tests, five JavaScript tests, and Chromium integration checks for archive import, bilingual replay, and preservation of manual shop state. The web workflow was also verified with fresh training, result download, Warehouse playback, and a saved 90-day live run. [Test instructions](tests/README.md)
-
-The experimental results apply to the single-product simulation with a fixed selling price and replenishment rule. [Scope and reproduction](docs/held-out-v1-results.md#limits-and-reproduction)
-
-## License
-
-No project license has been selected. The owner should choose a license before distributing the project under an open-source license.
+No project license has been selected.

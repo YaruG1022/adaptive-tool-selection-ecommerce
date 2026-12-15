@@ -53,6 +53,8 @@ async function liveSnapshot(page) {
 }
 
 async function stageLiveStore(page) {
+  await page.locator("[data-agent-manual]").click();
+  await page.locator("[data-manual-content]").waitFor();
   await page.locator("[data-reduce]").check();
   for (const nextDay of [29, 30, 31]) {
     if (nextDay === 31) await page.locator('[data-tool="0"]').click();
@@ -87,9 +89,13 @@ async function testResearchImport(page, bundle) {
   const researchResults = page.locator("[data-research-results]");
 
   await lab.click();
+  assert.equal(await page.locator("[data-research-file]").isVisible(), false);
+  assert.equal(await page.locator('[data-config="volatility"]').isVisible(), false);
+  await page.locator("[data-lab-demo] > summary").click();
   await waitForText(page, "[data-lab-count]", /9\s*\/\s*9/);
   assert.equal(await researchResults.isVisible(), false);
   await page.locator('[data-config="volatility"]').selectOption("1.7");
+  await page.locator("[data-research-archive] > summary").click();
   await page.locator("[data-research-file]").setInputFiles(bundlePath);
   await waitForText(page, "[data-research-status]", /^Imported \d+ research episodes\./);
   await researchResults.waitFor();
@@ -129,7 +135,8 @@ async function testResearchImport(page, bundle) {
 
 async function testReplay(page, bundle) {
   const toggleLanguage = page.locator("[data-language-toggle]");
-  const replayView = page.locator('[data-view="replay"]');
+  const warehouse = page.locator('[data-view="shop"]');
+  const replay = page.locator('[data-screen="shop"][data-agent-embedded] [data-screen="replay"]');
   const source = page.locator("[data-replay-source]");
   const day = page.locator("[data-replay-day]");
   const play = page.locator("[data-replay-play]");
@@ -141,17 +148,23 @@ async function testReplay(page, bundle) {
   const dollars = cents => formatCents.format(cents / 100);
 
   await page.locator('[data-research-trace="fixed_order"]').first().click();
-  assert.equal(await replayView.getAttribute("aria-pressed"), "true");
+  await replay.waitFor();
+  assert.equal(await warehouse.getAttribute("aria-pressed"), "true");
   const importedSource = await source.inputValue();
   assert.match(importedSource, /^research-/);
   const episode = bundle.episodes.find(record => record.controller_id === "fixed_order");
-  const allSources = await source.locator("option").evaluateAll(options => options.map(option => option.value));
-  for (const oldSource of ["live", "demo-none", "demo-always", "demo-rules"]) {
-    assert.ok(allSources.includes(oldSource), `Missing existing replay source ${oldSource}`);
-  }
 
   const selectedDay = await day.inputValue();
   assert.equal(await day.locator("option").count(), bundle.run.config.days);
+  await page.locator("[data-agent-data]").click();
+  const data = page.locator("[data-warehouse-data-table]");
+  assert.equal(await data.locator('tr[data-selected="true"] button').getAttribute("value"), selectedDay);
+  await page.locator("[data-agent-animation]").click();
+  assert.equal(await source.inputValue(), importedSource);
+  assert.equal(await day.inputValue(), selectedDay);
+
+  assert.equal(await page.locator("[data-replay-ledger]").isVisible(), false);
+  await page.locator("[data-replay-decision] > summary").click();
   const record = episode.days[Number(selectedDay)];
   const close = record.settlement;
   const recipe = await page.locator("[data-replay-reason]").innerText();
@@ -177,7 +190,7 @@ async function testReplay(page, bundle) {
   await speed.selectOption("4");
   await toggleLanguage.click();
   await waitForLanguage(page, "zh-CN");
-  assert.equal(await replayView.getAttribute("aria-pressed"), "true");
+  assert.equal(await warehouse.getAttribute("aria-pressed"), "true");
   assert.equal(await source.inputValue(), importedSource);
   assert.equal(await day.inputValue(), selectedDay);
   assert.equal(await speed.inputValue(), "4");
@@ -206,14 +219,40 @@ async function testReplay(page, bundle) {
   assert.equal(await day.inputValue(), String(terminalDay - 1));
   await page.locator("[data-replay-next]").click();
   assert.equal(await day.inputValue(), String(terminalDay));
+}
 
+async function testLegacyReplay(page) {
+  const source = page.locator("[data-replay-source]");
+  const day = page.locator("[data-replay-day]");
+  const play = page.locator("[data-replay-play]");
+  const lab = page.locator('[data-view="lab"]');
+  await lab.click();
+  await page.locator('[data-trace="rules"]').click();
+  await page.locator('[data-screen="replay"]').waitFor();
+  assert.equal(await source.inputValue(), "demo-rules");
+  for (const oldSource of ["demo-none", "demo-always", "demo-rules"]) {
+    await source.locator(`option[value="${oldSource}"]`).waitFor({ state: "attached" });
+  }
+  await source.selectOption("demo-always");
+  assert.equal(await source.inputValue(), "demo-always");
   await source.selectOption("demo-rules");
   await play.click();
   await page.locator('.sw-world[aria-busy="false"]').waitFor();
   assert.equal(await source.inputValue(), "demo-rules");
-  await source.selectOption("live");
-  assert.equal(await day.locator("option").count(), 3);
+  await page.locator("[data-replay-back]").click();
+  assert.equal(await lab.getAttribute("aria-pressed"), "true");
+
   await page.locator('[data-view="shop"]').click();
+  await page.locator("[data-agent-manual]").click();
+  await page.locator("[data-manual-replay]").click();
+  await page.locator('[data-screen="replay"]').waitFor();
+  assert.equal(await source.inputValue(), "live");
+  assert.equal(await day.locator("option").count(), 3);
+  await day.selectOption("0");
+  await play.click();
+  await page.locator('.sw-world[aria-busy="false"]').waitFor();
+  await page.locator("[data-replay-back]").click();
+  await page.locator("[data-manual-content]").waitFor();
 }
 
 async function main() {
@@ -234,14 +273,19 @@ async function main() {
     await page.goto(pathToFileURL(join(root, "index.html")).href);
     await waitForLanguage(page, "en");
     await waitForText(page, '[data-view="shop"]', /^Warehouse$/);
+    assert.deepEqual(await page.locator(".sw-navigation [data-view]").evaluateAll(
+      buttons => buttons.map(button => button.dataset.view),
+    ), ["shop", "lab"]);
+    assert.equal(await page.locator("[data-manual-content]").isVisible(), false);
 
     const before = await stageLiveStore(page);
     await testResearchImport(page, bundle);
     await testReplay(page, bundle);
+    await testLegacyReplay(page);
     const after = await liveSnapshot(page);
     assert.deepEqual(after, before);
     assert.deepEqual(errors, []);
-    console.log("Browser research import, validation, bilingual replay, and live-store isolation passed.");
+    console.log("Two-page navigation, research import, bilingual replay, legacy replay, and manual-store isolation passed.");
   } finally {
     await browser.close();
   }
