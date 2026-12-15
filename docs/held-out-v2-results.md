@@ -23,12 +23,22 @@ The held-out result establishes an advantage for this trained policy in the spec
 
 Run from the repository root with Python and PyTorch installed. Use a new output directory.
 
+### Three-day diagnostic
+
+The diagnostic exits with status 1 if any opening decision is wrong or incurs regret. The recorded one-step and six-step models each bought the useful forecast in 18 of 18 cases but correctly skipped the redundant forecast in only 14 of 18. This produces `"passed": false` for both settings. Inspect the per-seed counts in the JSON. The 90-day runs below use their own markets and do not depend on this diagnostic.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path 'research/src').Path
+python -B -m little_signal_shop.experiments.positive_control
+```
+
+### 90-day comparison
+
 ```powershell
 $env:PYTHONPATH = (Resolve-Path 'research/src').Path
 $runRoot = 'artifacts/selective-tool-v2-replay'
 $protocol = 'research/configs/baselines-v2.json'
 
-python -B -m little_signal_shop.experiments.positive_control
 python -B -m little_signal_shop.experiments.baseline_comparison --config $protocol --output "$runRoot/baselines"
 python -B -m little_signal_shop.experiments.train_dqn --protocol $protocol --config research/configs/dqn-v2.json --validation-inputs "$runRoot/baselines/market_inputs.json" --baseline-summary "$runRoot/baselines/summary.json" --output "$runRoot/dqn" --workers 4
 python -B -m little_signal_shop.experiments.paired_advantage --protocol $protocol --output "$runRoot/paired"
