@@ -15,6 +15,9 @@
   '清晨 · 准备开店':'Morning · Ready to open',
   '游戏功能':'Game sections',
   '仓库小剧场':'Warehouse', '研究台':'Research Lab', '经营回放':'Business Replay',
+  '返回仓库':'Back to Warehouse', '返回':'Back', '手动经营':'Manual play',
+  '回放经营记录':'Replay operating records', '账目与决策详情':'Ledger and decision details',
+  '训练视图':'Training view', '训练回合数据':'Training episode data',
   '同一间小店，三个观察角度':'One shop. Three ways to explore it.',
   '现金（Cash）':'Cash', '净资产（Net Worth）':'Net worth',
   '累计调查费（Tool Cost）':'Total tool cost', '累计发货':'Orders shipped',
@@ -30,7 +33,7 @@
   '播放速度':'Speed', '暂停':'Pause', '继续':'Resume', '跳过本日动画':'Skip day animation',
   '减少动态效果':'Reduce motion', '经营事件和工具选择':'Business events and information tools',
   '今日经营事件':'Today’s business event', '调查工具':'Information tools',
-  '让店长调查一次':'Let the manager investigate', '停止调查，开始营业':'Open for business',
+  '让店长调查一次':'Let the manager investigate', '自动调用下一项调查工具':'Auto-select next information tool', '停止调查，开始营业':'Open for business',
   '店长使用演示规则（Demonstration Rules）。调查结果会影响补货与定价。':'The manager uses demonstration rules. Tool observations affect replenishment and pricing.',
   '商品库存':'Product inventory', '仓库日记':'Warehouse journal',
   '每一个动作，都有一笔生意。':'Every little action has a business behind it.',
@@ -38,6 +41,7 @@
   '每个动画纸箱代表一批货，件数以文字为准。试玩从第 28 天开始，已有 18 件预付补货在途；第 90 天进行期末库存估值。':'Each animated box represents a batch; labels show exact quantities. The playable store starts on day 28 with 18 prepaid units in transit. Remaining stock is valued at the end of day 90.',
   '把经营疑问变成可以比较的实验':'Turn business questions into comparable experiments',
   '什么时候，额外的信息值得花钱？':'When is more information worth its cost?',
+  '研究台：什么时候，额外的信息值得花钱？':'Research Lab: When is extra information worth its cost?',
   '本地模拟 · 90 天 / 回合':'Local simulation · 90 days per episode',
   '实验设置':'Experiment setup',
   '固定经营规则、起始现金 $5,000 和相同库存；只改变信息获取方式。':'The same business rules, $5,000 starting cash, and inventory. Only information-gathering policies differ.',
@@ -58,14 +62,14 @@
   '已完成回合的每日均值':'Daily mean across completed episodes',
   '三个工具选择方法的净资产经营曲线':'Net worth trajectories for three tool-selection policies',
   '不调查':'No tools', '用满调查预算':'Use full tool budget', '固定规则':'Rule-based',
-  '对比结果':'Comparison results', '点击回放查看首个市场种子的记录':'Replay the first market seed for each policy',
+  '对比结果':'Comparison results', '点击回放查看首个市场种子的记录':'Replay the first market seed for each policy', '点击「回放 →」查看该策略在第 1 个市场种子的 90 天完整过程':'Click "Replay →" to inspect this policy’s 90-day run on the first market seed',
   '信息获取方式':'Information policy', '期末净资产':'Final net worth', '均值 ± 标准差':'Mean ± SD',
   '平均工具费':'Mean tool cost', '平均缺货单':'Mean unfilled orders', '回放':'Replay', '回放 →':'Replay →',
   '标准差（Standard Deviation）描述不同市场种子的结果差异。这里只做简化模拟与界面演示；曲线不是训练曲线，也不代表已验证的研究结论。':'Standard deviation describes variation across market seeds. This is a simplified simulation and interface prototype. These are business trajectories, not training curves or validated research findings.',
   '沿着一笔生意，回看当时发生了什么':'Follow an order back to the decisions behind it',
   '经营回放（Business Replay）':'Business replay', '只读 · 不改变当前小店':'Read-only · Live store stays unchanged',
-  '导入研究记录':'Import research records', '选择 Python 导出的 JSON。在此浏览器中查看结果与回放。':'Choose a JSON file exported from Python to view results and replay in this browser.',
-  '研究记录文件':'Research records file', '浏览器示范实验':'Browser demonstration', '研究商品':'Research product',
+  '导入研究记录':'Import research records', '导入评估 / 研究记录（JSON）':'Import evaluation / research records (JSON)', '选择 Python 导出的 JSON。在此浏览器中查看结果与回放。':'Choose a JSON file exported from Python to view results and replay in this browser.',
+  '研究记录文件':'Research records file', '选择评估或研究记录 JSON 文件（支持上方下载的评估文件）':'Evaluation or research JSON file (compatible with downloaded evaluations)', '浏览器示范实验':'Browser demonstration', '浏览器本地示范实验（固定规则对比，无需后台服务）':'In-browser baseline demo (fixed rules, no server required)', '研究商品':'Research product',
   '已按研究记录结算。':'Settled using the research record.',
   '记录来源':'Recording', '营业日期':'Business day', '← 前一天':'← Previous', '后一天 →':'Next →',
   '前一天':'Previous day', '后一天':'Next day', '播放这一天':'Play this day',
@@ -214,10 +218,14 @@
  const settings={subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','alt','placeholder']};
  function refresh(){
   observer.disconnect();
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{
+   acceptNode(node){
+    if(node.nodeType===Node.TEXT_NODE)return NodeFilter.FILTER_ACCEPT;
+    return node.matches('script,style,[data-language-toggle],[translate="no"]')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_SKIP;
+   }
+  });
   let node;
   while((node=walker.nextNode())){
-   if(node.parentElement?.closest('script,style,[data-language-toggle]'))continue;
    let record=originals.get(node);
    if(!record||node.nodeValue!==record.rendered)record={source:node.nodeValue};
    const pair=node.parentElement?.dataset;

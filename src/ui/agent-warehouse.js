@@ -33,7 +33,7 @@
     return node;
   }
 
-  function replaceOptions(select, entries, placeholder) {
+  function replaceOptions(select, entries) {
     const previous = select.value;
     const options = entries.map(({value, label}) => {
       const option = document.createElement('option');
@@ -41,12 +41,6 @@
       i18n.setText(option, ...label);
       return option;
     });
-    if (!options.length && placeholder) {
-      const option = document.createElement('option');
-      option.value = '';
-      i18n.setText(option, ...placeholder);
-      options.push(option);
-    }
     select.replaceChildren(...options);
     if (entries.some(entry => entry.value === previous)) select.value = previous;
   }
@@ -60,37 +54,46 @@
     panel.setAttribute('aria-labelledby', 'sw-agent-heading');
     shop.prepend(panel);
     const panelHeader = add(panel, 'header', {className:'sw-agent-panel-heading'});
-    add(panelHeader, 'h3', {id:'sw-agent-heading', label:['智能体经营', 'Agent operations']});
-    const columns = add(panel, 'div', {className:'sw-agent-columns'});
-
-    const archive = add(columns, 'section', {className:'sw-agent-section'});
-    add(archive, 'h4', {label:['播放研究记录', 'Play research records']});
-    const archivedFields = add(archive, 'div', {className:'sw-agent-fields'});
-    const archiveRecords = labeled(archivedFields, ['研究记录', 'Research record'], 'select', 'data-agent-record');
-    const watchArchive = button(archivedFields, ['观看智能体决策', 'Watch agent decisions'], 'data-agent-watch', true);
-    const loadFields = add(archive, 'div', {className:'sw-agent-fields'});
-    const formalRuns = labeled(loadFields, ['已完成的评估', 'Completed evaluation'], 'select', 'data-agent-formal');
-    const loadFormal = button(loadFields, ['加载评估', 'Load evaluation'], 'data-agent-load-formal');
-    loadFields.hidden = true;
-    const goLab = button(archive, ['前往研究台导入', 'Import in Research Lab'], 'data-agent-import');
-    const archiveStatus = add(archive, 'p', {className:'sw-agent-note'});
+    const introduction = add(panelHeader, 'div');
+    add(introduction, 'h3', {id:'sw-agent-heading', label:['智能体经营', 'Agent operations']});
+    add(introduction, 'p', {className:'sw-agent-intro', label:[
+      '回放 90 天经营记录，观察智能体何时付费购买市场信息。', 'Replay a 90-day run to see when the agent pays for market information.',
+    ]});
+    const watchArchive = button(panelHeader, ['观看智能体决策', 'Watch agent decisions'], 'data-agent-watch', true);
+    const goLab = button(panelHeader, ['前往研究台训练或导入', 'Open Research Lab'], 'data-agent-import', true);
+    goLab.hidden = true;
+    const archiveStatus = add(panel, 'p', {className:'sw-agent-note'});
     archiveStatus.setAttribute('role', 'status');
 
-    const live = add(columns, 'section', {className:'sw-agent-section'});
-    add(live, 'h4', {label:['实时推理', 'Live inference']});
+    const options = add(panel, 'div', {className:'sw-agent-options'});
+    const live = add(options, 'details');
+    add(live, 'summary', {label:['新市场实时推理', 'Run live inference'], data:'data-agent-new-market'});
     const launch = add(live, 'form', {className:'sw-agent-fields'});
     const seed = labeled(launch, ['市场随机种子', 'Market seed'], 'input', 'data-agent-seed');
     Object.assign(seed, {type:'number', min:'0', max:String(seedLimit), step:'1', value:'3001', required:true});
-    const runAgent = button(launch, ['运行智能体', 'Run agent'], 'data-agent-run', true);
+    const runAgent = button(launch, ['启动实时推理', 'Run agent'], 'data-agent-run');
     runAgent.type = 'submit';
-    const saved = add(live, 'div', {className:'sw-agent-fields'});
-    const savedRuns = labeled(saved, ['已保存的实时运行', 'Saved live run'], 'select', 'data-agent-history');
-    const openLive = button(saved, ['查看运行', 'Open run'], 'data-agent-open-live');
-    saved.hidden = true;
     const launchStatus = add(live, 'p', {className:'sw-agent-note', data:'data-agent-launch-status'});
     launchStatus.setAttribute('role', 'status');
-    columns.prepend(live);
-    const trainingHost = add(panel, 'div', {className:'sw-agent-training-host'});
+
+    const history = add(options, 'details');
+    add(history, 'summary', {label:['切换经营记录', 'Switch operating records'], data:'data-agent-records'});
+    const loadFields = add(history, 'div', {className:'sw-agent-fields'});
+    const formalRuns = labeled(loadFields, ['服务器评估记录', 'Server evaluations'], 'select', 'data-agent-formal');
+    const loadFormal = button(loadFields, ['载入并回放', 'Open evaluation'], 'data-agent-load-formal');
+    loadFields.hidden = true;
+    const archivedFields = add(history, 'div', {className:'sw-agent-fields'});
+    const archiveRecords = labeled(archivedFields, ['当前已载入的评估回合', 'Loaded evaluation episode'], 'select', 'data-agent-record');
+    const openArchive = button(archivedFields, ['回放该回合', 'Open record'], 'data-agent-open-record');
+    const saved = add(history, 'div', {className:'sw-agent-fields'});
+    const savedRuns = labeled(saved, ['已保存的实时推理', 'Saved live inference'], 'select', 'data-agent-history');
+    const openLive = button(saved, ['打开实时记录', 'Open run'], 'data-agent-open-live');
+    saved.hidden = true;
+    const historyEmpty = add(history, 'p', {className:'sw-agent-note', label:[
+      '尚未载入记录。请先前往「研究台」训练模型或导入评估 JSON 文件。', 'No records loaded yet. Train a model or import an evaluation JSON in Research Lab first.',
+    ]});
+    const manual = button(options, ['手动试玩', 'Try manual play'], 'data-agent-manual');
+
     const viewer = add(shop, 'div', {className:'sw-agent-workspace', data:'data-agent-workspace'});
     panel.after(viewer);
     const animation = replay.querySelector('.sw-replay-layout');
@@ -98,27 +101,25 @@
     viewControls.className = 'sw-agent-view-controls';
     viewControls.hidden = true;
     replay.querySelector('.sw-replay-toolbar').before(viewControls);
-    const modeGroup = add(panelHeader, 'div', {className:'sw-agent-view-toggle'});
+    const backToShop = button(viewControls, ['返回仓库', 'Back to Warehouse'], 'data-agent-back');
+    const modeGroup = add(viewControls, 'div', {className:'sw-agent-view-toggle'});
     modeGroup.setAttribute('role', 'group');
     modeGroup.setAttribute('aria-labelledby', 'sw-agent-display-label');
     add(modeGroup, 'span', {id:'sw-agent-display-label', label:['经营视图', 'Run view']});
     const animationMode = button(modeGroup, ['动画视图', 'Animation'], 'data-agent-animation');
     const dataMode = button(modeGroup, ['数据视图', 'Data'], 'data-agent-data');
-    const backToShop = button(viewControls, ['返回手动经营', 'Return to manual shop'], 'data-agent-manual');
     const dataPanel = document.createElement('section');
     dataPanel.hidden = true;
     dataPanel.setAttribute('data-agent-data-panel', '');
+    dataPanel.id = 'sw-agent-data-panel';
+    animation.id = 'sw-agent-animation-panel';
+    animationMode.setAttribute('aria-controls', animation.id);
+    dataMode.setAttribute('aria-controls', dataPanel.id);
     animation.after(dataPanel);
     const dashboard = globalThis.LittleSignalWarehouseData.mount(dataPanel, {selectDay: index => {
-      stopFollowing();
       const record = app.record();
-      if (record) openWarehouseDay(record.id, index);
+      if (record) openRecord(record.id, index);
     }});
-    const trainingWidget = globalThis.LittleSignalWarehouseTraining.mount(trainingHost, {
-      openEvaluation: run => loadEvaluation(run, true),
-      showLab: app.showLab,
-      catalogChanged: refreshCatalog,
-    });
 
     const playback = document.createElement('div');
     playback.className = 'sw-agent-live-playback';
@@ -126,6 +127,7 @@
     playback.hidden = true;
     animation.before(playback);
     const playbackText = add(playback, 'div');
+    const selectedDay = add(playbackText, 'p', {data:'data-agent-day-summary'});
     const liveStatus = add(playbackText, 'p', {data:'data-agent-live-status'});
     liveStatus.setAttribute('role', 'status');
     const liveSummary = add(playbackText, 'p', {className:'sw-agent-note', data:'data-agent-live-summary'});
@@ -133,11 +135,10 @@
     const followButton = button(playbackButtons, ['连续播放', 'Play continuously'], 'data-agent-follow');
     const lastDayButton = button(playbackButtons, ['查看最新一天', 'Go to latest day'], 'data-agent-last-day');
 
-    const trace = document.createElement('ol');
-    trace.className = 'sw-agent-trace';
-    trace.setAttribute('data-agent-decision', '');
+    const detail = replay.querySelector('[data-replay-decision]');
+    const trace = add(detail, 'ol', {className:'sw-agent-trace', data:'data-agent-decision'});
+    detail.querySelector('summary').after(trace);
     trace.hidden = true;
-    root.querySelector('[data-replay-stage]').before(trace);
     const traceBodies = {};
     for (const [key, label] of [
       ['observation', ['决策前的观察', 'Before the decision']],
@@ -153,11 +154,14 @@
     let archiveMarker = null;
     let archives = [];
     let catalog = null;
-    let currentView = null;
+    let evaluations = [];
+    let loadedEvaluation = null;
+    let wasLanding = false;
     let mode = 'animation';
     let archivePlayback = null;
     let selection = null;
     let loadingArchive = false;
+    let evaluationError = false;
     let starting = false;
     let pendingPlayback = false;
     let catalogFailure = false;
@@ -170,33 +174,33 @@
       return opened;
     }
 
+    function preferredArchive() {
+      return archives.find(run => run.episode.controller_id === 'dqn') ?? archives[0];
+    }
+
     function renderArchives() {
       const current = app.archives();
       const marker = current[0];
       if (marker === archiveMarker) return;
       archiveMarker = marker;
       archives = current;
-      const previous = archiveRecords.value;
       replaceOptions(archiveRecords, archives.map(run => ({
         value:run.id, label:research.seriesLabel(run.episode),
-      })), ['请先加载或导入评估', 'Load or import an evaluation first']);
-      if (!previous) {
-        const agent = archives.find(run => run.episode.controller_id === 'dqn');
-        if (agent) archiveRecords.value = agent.id;
-      }
+      })));
+      archiveRecords.value = preferredArchive()?.id ?? '';
     }
 
     function renderCatalog() {
       const runs = catalog?.runs ?? [];
-      const formal = runs.filter(run => run.kind === 'training' && run.status === 'completed' && run.bundle_url);
+      evaluations = runs.filter(run => run.kind === 'training' && run.status === 'completed' && run.bundle_url);
       const past = runs.filter(run => run.kind === 'live');
-      replaceOptions(formalRuns, formal.map(run => ({
+      replaceOptions(formalRuns, evaluations.map(run => ({
         value:run.id, label:[`评估 ${run.id.slice(0, 8)}`, `Evaluation ${run.id.slice(0, 8)}`],
       })));
       replaceOptions(savedRuns, past.map(run => ({
         value:run.id, label:[`市场 ${run.market_seed} · ${run.id.slice(0, 8)}`, `Market ${run.market_seed} · ${run.id.slice(0, 8)}`],
       })));
-      loadFields.hidden = !formal.length;
+      loadFields.hidden = !evaluations.length;
       saved.hidden = !past.length;
     }
 
@@ -207,17 +211,14 @@
           catalog = result;
           catalogFailure = false;
           renderCatalog();
-          trainingWidget.update(catalog);
         }).catch(() => {
           catalogFailure = true;
-          catalog = null;
-          trainingWidget.update(null);
         }).finally(() => {
           catalogRequest = null;
           if (!selection && !starting) {
-            if (catalogFailure) setPair(launchStatus, ['网页服务无法连接。', 'The web service could not be reached.']);
-            else if (catalog?.live_available) setPair(launchStatus, ['输入市场种子，使用最近可用的模型。', 'Enter a market seed. The latest available model is used.']);
-            else setPair(launchStatus, ['完成一次训练后即可运行。', 'Complete a training run to run the agent.']);
+            if (catalogFailure) setPair(launchStatus, ['未连接本地 Python 服务，无法运行实时推理。', 'Local Python service unavailable; live inference requires the server.']);
+            else if (catalog?.live_available) setPair(launchStatus, ['输入随机种子，使用最新训练模型实时模拟 90 天经营。', 'Enter a market seed to run a live 90-day simulation with the latest trained model.']);
+            else setPair(launchStatus, ['请先在「研究台」完成一次模型训练，再运行实时推理。', 'Complete a training run in Research Lab before running live inference.']);
           }
           update();
         });
@@ -229,18 +230,37 @@
       if (state.view !== 'replay' || !state.inWarehouse) return null;
       if (selection?.recordId === state.recordId) return selection;
       const record = app.record();
-      if (record?.kind !== 'archive') return null;
-      if (archivePlayback?.recordId !== record.id) {
-        archivePlayback = {recordId:record.id, dayCount:record.records.length, played:state.dayIndex, following:false};
+      if (!record?.episode) return null;
+      if (archivePlayback?.record !== record) {
+        archivePlayback = {
+          record, recordId:record.id, dayCount:record.records.length, played:state.dayIndex,
+          revealed:0, following:false,
+        };
       }
       return archivePlayback;
     }
 
+    function canReplayFromStart(state, active) {
+      return state.dayIndex === active.dayCount - 1 && (!active.run || terminal(active.run) || active.error);
+    }
+
     function renderPlayback(state, active) {
-      playback.hidden = !active;
-      if (!active) return;
+      const day = active ? app.record()?.records[state.dayIndex] : null;
+      playback.hidden = !day;
+      if (!day) return;
       const {run, dayCount, following} = active;
-      let label = [`已存记录 · ${dayCount} 天`, `Saved record · ${dayCount} days`];
+      const settled = day.settlement;
+      const calls = day.tools.map(tool => research.toolNames[tool.id] ?? [tool.id, tool.id]);
+      const decision = day.stop_minute === null
+        ? ['期末结算', 'Final settlement']
+        : calls.length ? [0, 1].map(index => calls.map(label => label[index]).join(' → '))
+          : ['停止调查，未调用工具', 'Stopped without a tool call'];
+      const worth = research.cents(settled.net_worth_cents);
+      setPair(selectedDay, [
+        `第 ${settled.day} 天 · ${decision[0]} · 净资产 ${worth}`,
+        `Day ${settled.day} · ${decision[1]} · Net worth ${worth}`,
+      ]);
+      let label = [`已载入评估记录 · 共 ${dayCount} 天`, `Loaded evaluation · ${dayCount} days`];
       if (run?.status === 'running' || run?.status === 'queued') {
         label = [`市场 ${run.market_seed} · 已接收 ${dayCount} / 90 天`, `Market ${run.market_seed} · ${dayCount} / 90 days received`];
       }
@@ -250,7 +270,7 @@
       if (active.playbackError) label = ['播放已停止。请选择日期重试。', 'Playback stopped. Select a day to try again.'];
       setPair(liveStatus, label);
       const netWorth = run?.final_net_worth_cents;
-      if (Number.isSafeInteger(netWorth)) {
+      if (Number.isSafeInteger(netWorth) && active.revealed >= dayCount) {
         setPair(liveSummary, [`期末净资产 ${research.cents(netWorth)}`, `Final net worth ${research.cents(netWorth)}`]);
         liveSummary.hidden = false;
       } else if (run?.error) {
@@ -259,45 +279,57 @@
       } else {
         liveSummary.hidden = true;
       }
-      setPair(followButton, following ? ['停止连续播放', 'Stop continuous playback'] : ['连续播放', 'Play continuously']);
-      followButton.hidden = mode === 'data';
-      followButton.disabled = !dayCount;
+      const followLabel = following ? ['停止连续播放', 'Stop continuous playback']
+        : canReplayFromStart(state, active) ? ['从第 1 天重播', 'Replay from day 1']
+          : ['连续播放', 'Play continuously'];
+      setPair(followButton, followLabel);
+      followButton.disabled = !dayCount || (!following && state.busy);
+      lastDayButton.hidden = !run;
       lastDayButton.disabled = state.busy || !dayCount;
     }
 
     function update() {
       const state = app.state();
-      if (state.view !== currentView) {
-        currentView = state.view;
-        if (currentView === 'shop') void refreshCatalog();
+      const landing = state.view === 'shop';
+      panel.hidden = !landing;
+      if (landing !== wasLanding) {
+        wasLanding = landing;
+        if (landing) void refreshCatalog();
       }
       renderArchives();
       const hasArchive = Boolean(archives.length);
-      archiveRecords.disabled = !hasArchive;
-      watchArchive.disabled = !hasArchive || state.busy;
-      setPair(watchArchive, mode === 'animation'
-        ? ['观看智能体决策', 'Watch agent decisions']
-        : ['查看经营数据', 'View operating data']);
+      const catalogLoading = web?.isAvailable && !catalog && !catalogFailure;
+      const canWatch = hasArchive || Boolean(evaluations.length);
+      let message = ['', ''];
+      if (loadingArchive) message = ['正在加载评估记录…', 'Loading evaluation records…'];
+      else if (evaluationError) message = ['无法加载当前评估，请稍后再试。', 'Could not load this evaluation. Try again.'];
+      else if (catalogLoading && !hasArchive) message = ['正在查找经营记录…', 'Looking for operating records…'];
+      else if (!canWatch) message = ['尚未载入评估记录。请先前往「研究台」训练模型或导入评估 JSON。',
+        'No evaluation loaded yet. Train a model or import an evaluation JSON in Research Lab first.'];
+      setPair(archiveStatus, message);
+      watchArchive.hidden = !canWatch && !catalogLoading;
+      watchArchive.disabled = !canWatch || state.busy || state.readingResearch || loadingArchive || starting;
+      goLab.hidden = !watchArchive.hidden;
+      archivedFields.hidden = !hasArchive;
+      historyEmpty.hidden = hasArchive || !loadFields.hidden || !saved.hidden || catalogLoading;
+      openArchive.disabled = state.busy || loadingArchive || starting;
       loadFormal.disabled = state.busy || state.readingResearch || loadingArchive;
       goLab.disabled = state.busy;
-      openLive.disabled = starting || state.busy;
-      runAgent.disabled = starting || state.busy || !catalog?.live_available;
-      trainingWidget.setPlaybackBusy(state.busy);
+      manual.disabled = state.busy;
+      openLive.disabled = starting || state.busy || loadingArchive;
+      runAgent.disabled = starting || state.busy || loadingArchive || catalogFailure || !catalog?.live_available;
       const selected = state.inWarehouse ? app.record() : null;
+      const active = activePlayback(state);
+      if (active) active.revealed = Math.max(active.revealed, state.dayIndex + 1);
       const showData = mode === 'data' && Boolean(selected?.episode);
       viewControls.hidden = !state.inWarehouse;
-      const modeHost = state.inWarehouse ? viewControls : panelHeader;
-      if (modeGroup.parentElement !== modeHost) {
-        if (state.inWarehouse) viewControls.prepend(modeGroup);
-        else panelHeader.append(modeGroup);
-      }
       animationMode.setAttribute('aria-pressed', String(mode === 'animation'));
       dataMode.setAttribute('aria-pressed', String(mode === 'data'));
       backToShop.disabled = state.busy;
       animation.hidden = showData;
       dataPanel.hidden = !showData;
-      if (showData) dashboard.render(selected, state.dayIndex);
-      renderPlayback(state, activePlayback(state));
+      if (showData) dashboard.render(selected, state.dayIndex, active?.revealed);
+      renderPlayback(state, active);
       queuePlayback();
     }
 
@@ -307,8 +339,9 @@
       const open = selection?.open && (state.view === 'shop' || state.inWarehouse);
       const wanted = open ? selection : activePlayback(state);
       if (state.busy || !wanted?.dayCount) return;
-      const follow = mode === 'animation' && wanted.following && wanted.played < wanted.dayCount;
+      const follow = wanted.following && wanted.played < wanted.dayCount;
       if (!open && !follow) return;
+      const delay = mode === 'data' && !open ? (state.reducedMotion ? 16 : 350) : 0;
       pendingPlayback = true;
       setTimeout(async () => {
         try {
@@ -319,10 +352,10 @@
             openWarehouseDay(wanted.recordId, 0);
           }
           const next = app.state();
-          if (wanted === activePlayback(next) && mode === 'animation' && wanted.following
+          if (wanted === activePlayback(next) && wanted.following
               && openWarehouseDay(wanted.recordId, wanted.played)) {
             wanted.played += 1;
-            await app.playDay({compact:true});
+            if (mode === 'animation') await app.playDay({compact:true});
           }
           if ((!wanted.run || terminal(wanted.run)) && wanted.played >= wanted.dayCount) wanted.following = false;
         } catch {
@@ -332,14 +365,17 @@
           pendingPlayback = false;
           update();
         }
-      });
+      }, delay);
     }
 
     async function followRun(run, autoplay) {
       const state = app.state();
       if (state.view !== 'shop' && !state.inWarehouse) return;
       stopFollowing();
-      const watched = {run, recordId:`inference-${run.id}`, cursor:0, dayCount:0, played:0, following:autoplay && mode === 'animation', open:true};
+      const watched = {
+        run, recordId:`inference-${run.id}`, cursor:0, dayCount:0, played:0,
+        revealed:0, following:autoplay, open:true,
+      };
       selection = watched;
       i18n.setText(launchStatus, '正在读取经营记录…', 'Loading operating records…');
       let retryCount = 0;
@@ -391,53 +427,66 @@
     function setMode(value) {
       if (mode === value) return;
       mode = value;
-      if (mode === 'data') {
-        stopFollowing();
-        if (app.state().inWarehouse) app.skipPlayback();
-      }
+      if (mode === 'data' && app.state().inWarehouse) app.skipPlayback();
       update();
     }
 
-    function watchRecord(id, autoplay) {
+    function openRecord(id, index) {
       if (selection) selection.open = false;
       stopFollowing();
-      if (!openWarehouseDay(id, 0)) return;
+      return openWarehouseDay(id, index);
+    }
+
+    function watchRecord(id) {
+      archivePlayback = null;
+      if (!openRecord(id, 0)) return;
       const active = activePlayback(app.state());
       if (!active) return;
       active.played = 0;
-      active.following = autoplay && mode === 'animation';
+      active.following = true;
       active.playbackError = false;
       update();
     }
 
-    watchArchive.addEventListener('click', () => watchRecord(archiveRecords.value, true));
+    watchArchive.addEventListener('click', async () => {
+      if (evaluations.length) await loadEvaluation(evaluations[0]);
+      const record = preferredArchive();
+      if (record && app.state().view === 'shop') watchRecord(record.id);
+    });
     goLab.addEventListener('click', app.showLab);
-    async function loadEvaluation(run, open = false) {
+    manual.addEventListener('click', app.showManual);
+    openArchive.addEventListener('click', () => openRecord(archiveRecords.value, 0));
+
+    async function loadEvaluation(run) {
       if (!run || loadingArchive) return false;
+      if (loadedEvaluation?.id === run.id && loadedEvaluation.marker === archiveMarker) return true;
+      if (selection) selection.open = false;
       loadingArchive = true;
+      evaluationError = false;
       stopFollowing();
-      i18n.setText(archiveStatus, '正在加载评估记录…', 'Loading evaluation records…');
-      update();
+      const shouldApply = () => app.state().view === 'shop';
       try {
         const response = await fetch(run.bundle_url);
-        if (!response.ok || !await app.importResearch(await response.blob())) throw new Error('bundle');
-        i18n.setText(archiveStatus, '评估已加载，可以选择策略并播放。', 'Evaluation loaded. Select a policy and play.');
-        const state = app.state();
-        if (open && (state.view === 'shop' || state.inWarehouse)) {
-          const agent = archives.find(record => record.episode.controller_id === 'dqn');
-          if (agent) watchRecord(agent.id, false);
-        }
+        if (!response.ok) throw new Error('bundle');
+        const file = await response.blob();
+        if (!shouldApply()) return false;
+        if (!await app.importResearch(file, {shouldApply})) throw new Error('bundle');
+        loadedEvaluation = {id:run.id, marker:archiveMarker};
         return true;
       } catch {
-        i18n.setText(archiveStatus, '无法加载当前评估，请稍后再试。', 'Could not load this evaluation. Try again.');
+        evaluationError = shouldApply();
         return false;
       } finally {
         loadingArchive = false;
         update();
       }
     }
-    loadFormal.addEventListener('click', () => {
-      void loadEvaluation(catalog?.runs.find(item => item.id === formalRuns.value));
+    loadFormal.addEventListener('click', async () => {
+      const run = evaluations.find(item => item.id === formalRuns.value);
+      if (await loadEvaluation(run) && app.state().view === 'shop') {
+        const record = preferredArchive();
+        if (record) openRecord(record.id, 0);
+      }
     });
     launch.addEventListener('submit', async event => {
       event.preventDefault();
@@ -466,7 +515,13 @@
       if (!active) return;
       active.following = !active.following;
       if (active.following) {
-        active.played = state.dayIndex;
+        if (canReplayFromStart(state, active)) {
+          active.revealed = 0;
+          active.played = 0;
+          openWarehouseDay(active.recordId, 0);
+        } else {
+          active.played = state.dayIndex;
+        }
         active.playbackError = false;
       }
       update();
@@ -481,12 +536,16 @@
     dataMode.addEventListener('click', () => setMode('data'));
     backToShop.addEventListener('click', () => {
       stopFollowing();
-      app.showShop();
+      if (app.showShop()) {
+        const primary = watchArchive.hidden ? goLab : watchArchive;
+        (primary.disabled ? manual : primary).focus({preventScroll:true});
+      }
     });
     root.querySelector('[data-replay-day]').addEventListener('change', stopFollowing);
     root.querySelector('[data-replay-source]').addEventListener('change', stopFollowing);
     root.querySelector('[data-replay-prev]').addEventListener('click', stopFollowing);
     root.querySelector('[data-replay-next]').addEventListener('click', stopFollowing);
+    document.addEventListener('little-signal-training-runs-changed', () => void refreshCatalog());
 
     setPair(launchStatus, !web?.isAvailable
       ? ['启动网页服务后可运行智能体。', 'Start the web server to run the agent.']
@@ -527,7 +586,7 @@
         `Shipped ${settled.sold_units} units, ${settled.unfilled_units} unfilled. Net worth change ${delta}.`);
     }
 
-    return Object.freeze({update, renderDecision, showDecisionStep});
+    return Object.freeze({update, openRecord, renderDecision, showDecisionStep});
   }
 
   globalThis.LittleSignalAgentWarehouse = Object.freeze({mount});

@@ -123,7 +123,9 @@
     const {run, episodes, evaluation, training} = bundle;
     const config = run.config;
     const marketCount = new Set(episodes.map(episode => episode.seed)).size;
-    const title = run.split === 'held_out' ? ['留出市场结果', 'Held-out results'] : ['验证市场结果', 'Validation results'];
+    const title = run.split === 'held_out'
+      ? ['评估结果 · 留出市场', 'Evaluation · Held-out results']
+      : ['评估结果 · 验证市场', 'Evaluation · Validation results'];
     container.replaceChildren();
     element(container, 'h3', title);
     element(container, 'p', [
@@ -131,7 +133,7 @@
       `${marketCount} markets · ${episodes.length} episodes · ${config.days} days per episode`,
     ], 'sw-fine');
     const metadata = element(container, 'details', null, 'sw-research-config');
-    element(metadata, 'summary', ['来源与设置', 'Source and settings']);
+    element(metadata, 'summary', ['评估环境与协议参数', 'Evaluation environment & protocol']);
     const version = bundle.environment_version;
     const schema = bundle.schema_version;
     const rows = [
@@ -177,12 +179,12 @@
 
     const trajectory = element(container, 'details', null, 'sw-research-chart');
     trajectory.dataset.researchTrajectory = '';
-    element(trajectory, 'summary', ['评估经营轨迹', 'Evaluation trajectories']);
+    element(trajectory, 'summary', ['评估结果轨迹曲线', 'Evaluation trajectories']);
     chart(trajectory, groups, ['经营日', 'Business day'], ['每日平均净资产（美元）', 'Mean daily net worth (USD)']);
     if (training) {
       const history = element(container, 'details', null, 'sw-research-chart');
       history.dataset.researchTraining = '';
-      element(history, 'summary', ['训练检查点验证结果', 'Validation at training checkpoints']);
+      element(history, 'summary', ['训练检查点验证曲线', 'Validation at training checkpoints']);
       element(history, 'p', [
         `选定 ${training.selected_candidate} 第 ${training.selected_episode} 回合 · 训练种子 ${training.learning_seeds.join(', ')}`,
         `Selected ${training.selected_candidate} at episode ${training.selected_episode} · Learning seeds ${training.learning_seeds.join(', ')}`,

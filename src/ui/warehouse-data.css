@@ -1,70 +1,104 @@
+/* Serious scientific daily operating data ledger */
 #signal-warehouse .sw-warehouse-data {
   min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--sw-border);
-  border-radius: 13px;
-  background: var(--sw-paper);
+  padding: 18px 20px;
+  border: 1px solid var(--sw-border-strong);
+  border-radius: 12px;
+  background: var(--sw-deck-warm);
+  overflow: hidden;
+  box-shadow: inset 0 3.5px 0 var(--sw-slate), 0 2px 6px -2px var(--sw-shadow-sm);
 }
 
 #signal-warehouse .sw-warehouse-data h4 {
   margin: 0;
-  font-size: 15px;
+  font-family: var(--sw-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sw-muted);
 }
 
 #signal-warehouse .sw-warehouse-data-empty {
-  margin-top: 8px;
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 1px dashed var(--sw-border-strong);
+  border-radius: 8px;
+  background: var(--sw-paper);
+  font-size: 13px;
   color: var(--sw-muted);
 }
 
+/* Color-coded semantic 3-metric telemetry strip */
 #signal-warehouse .sw-warehouse-data-summary:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-  margin: 10px 0 14px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
 }
 
 #signal-warehouse .sw-warehouse-data-summary > div {
-  padding: 8px 10px;
-  border: 1px solid var(--sw-border);
+  padding: 11px 14px 11px 16px;
+  border: 1px solid var(--sw-border-strong);
   border-radius: 8px;
-  background: var(--sw-bg);
+  background: var(--sw-soft);
+  overflow: hidden;
+  box-shadow: inset 4px 0 0 var(--sw-green);
+}
+
+#signal-warehouse .sw-warehouse-data-summary > div:nth-child(2) {
+  background: var(--sw-slate-soft);
+  box-shadow: inset 4px 0 0 var(--sw-slate);
+}
+
+#signal-warehouse .sw-warehouse-data-summary > div:nth-child(3) {
+  background: var(--sw-alert-soft);
+  box-shadow: inset 4px 0 0 var(--sw-alert);
 }
 
 #signal-warehouse .sw-warehouse-data-summary dt {
+  font-family: var(--sw-mono);
   color: var(--sw-muted);
-  font-size: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 #signal-warehouse .sw-warehouse-data-summary dd {
-  margin: 3px 0 0;
-  font-size: 17px;
-  font-weight: 650;
+  margin: 4px 0 0;
+  font-family: var(--sw-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--sw-ink);
   font-variant-numeric: tabular-nums;
 }
 
+/* High-contrast scrolling research data sheet */
 #signal-warehouse .sw-warehouse-data-scroll {
   max-height: 30rem;
   overflow: auto;
-  border: 1px solid var(--sw-border);
-  border-radius: 8px;
+  border: 1px solid var(--sw-border-strong);
+  border-radius: 7px;
+  background: var(--sw-recessed);
 }
 
 #signal-warehouse .sw-warehouse-data-scroll:focus-visible {
-  outline: 3px solid var(--sw-green);
+  outline: 2px solid var(--sw-green);
   outline-offset: 2px;
 }
 
 #signal-warehouse .sw-warehouse-data-table {
   width: 100%;
-  min-width: 570px;
+  min-width: 580px;
   border-collapse: separate;
   border-spacing: 0;
   text-align: start;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 #signal-warehouse .sw-warehouse-data-table :is(th, td) {
-  padding: 6px 10px;
+  padding: 7px 11px;
   border-bottom: 1px solid var(--sw-border);
 }
 
@@ -72,10 +106,28 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  color: var(--sw-muted);
-  background: var(--sw-paper);
-  font-size: 12px;
+  font-family: var(--sw-mono);
+  color: var(--sw-table-head-ink);
+  background: var(--sw-table-head);
+  border-bottom: 2px solid var(--sw-green);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
+}
+
+#signal-warehouse .sw-warehouse-data-table thead th:nth-child(n + 3),
+#signal-warehouse .sw-warehouse-data-table tbody td:nth-child(n + 3) {
+  text-align: end;
+}
+
+#signal-warehouse .sw-warehouse-data-table tbody tr:nth-child(even) {
+  background: var(--sw-paper);
+}
+
+#signal-warehouse .sw-warehouse-data-table tbody tr:hover {
+  background: var(--sw-soft);
 }
 
 #signal-warehouse .sw-warehouse-data-table tbody tr:last-child :is(th, td) {
@@ -83,6 +135,8 @@
 }
 
 #signal-warehouse .sw-warehouse-data-table tbody :is(th, td):not(.sw-warehouse-data-action) {
+  font-family: var(--sw-mono);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -91,21 +145,31 @@
   background: var(--sw-soft);
 }
 
+#signal-warehouse .sw-warehouse-data-table tbody tr[data-selected="true"] th {
+  box-shadow: inset 3.5px 0 0 var(--sw-green);
+}
+
 #signal-warehouse .sw-warehouse-data-table tbody th {
-  padding: 3px 6px;
+  padding: 3px 8px;
 }
 
 #signal-warehouse .sw-warehouse-data-table button {
   min-width: 44px;
-  min-height: 40px;
-  padding: 4px 6px;
-  border: 0;
+  min-height: 36px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
-  font-size: inherit;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: var(--sw-green);
+  font-family: var(--sw-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#signal-warehouse .sw-warehouse-data-table button:hover {
+  background: var(--sw-surface-hi);
+  border-color: var(--sw-green);
 }
 
 #signal-warehouse .sw-warehouse-data-table button:focus-visible {
